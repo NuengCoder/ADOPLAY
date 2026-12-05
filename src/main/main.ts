@@ -3,10 +3,11 @@
  * 只负责「外壳」相关的工作，播放逻辑全部在渲染进程的 MVC 中完成。
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
-import { appendFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
+  DownloadResult,
   LogLevel,
   MenuAction,
   OpenResult,
@@ -123,6 +124,24 @@ async function describeTrack(filePath: string): Promise<Track | RejectedFile> {
 /** 递归扫描目录时的上限，避免误选硬盘根目录时卡死。 */
 const MAX_SCANNED_FILES = 2000;
 const MAX_SCAN_DEPTH = 8;
+/** 在线下载的单个文件上限：200MB。 */
+const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
+
+/** 常见音频 Content-Type → 扩展名。 */
+const AUDIO_TYPES: Record<string, string> = {
+  "audio/mpeg": ".mp3",
+  "audio/mp3": ".mp3",
+  "audio/wav": ".wav",
+  "audio/x-wav": ".wav",
+  "audio/wave": ".wav",
+  "audio/ogg": ".ogg",
+  "application/ogg": ".ogg",
+  "audio/flac": ".flac",
+  "audio/x-flac": ".flac",
+  "audio/mp4": ".m4a",
+  "audio/x-m4a": ".m4a",
+  "audio/aac": ".m4a",
+};
 
 /**
  * 把「文件或文件夹」展开为音频文件路径。
@@ -202,6 +221,120 @@ async function describePaths(inputPaths: string[]): Promise<OpenResult> {
   return { tracks, rejected };
 }
 
+/** 在线下载的保存目录：默认「下载/ADOPLAY」，可用 ADOPLAY_DOWNLOAD_DIR 覆盖。 */
+function downloadDirectory(): string {
+  return process.env.ADOPLAY_DOWNLOAD_DIR
+    ? path.resolve(process.env.ADOPLAY_DOWNLOAD_DIR)
+    : path.join(app.getPath("downloads"), "ADOPLAY");
+}
+
+/** 去掉 Windows 文件名中的非法字符。 */
+function safeFileName(name: string): string {
+  const cleaned = name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return cleaned || "在线音频";
+}
+
+/** 避免覆盖同名文件：依次尝试「名字 (1)」「名字 (2)」… */
+async function uniqueFilePath(directory: string, base: string, extension: string): Promise<string> {
+  for (let index = 0; index < 1000; index += 1) {
+    const suffix = index === 0 ? "" : ` (${index})`;
+    const candidate = path.join(directory, `${base}${suffix}${extension}`);
+    try {
+      await stat(candidate);
+    } catch {
+      return candidate;
+    }
+  }
+  return path.join(directory, `${base}-${Date.now()}${extension}`);
+}
+
+/** 从 http(s) 链接下载音频到本地并返回曲目信息。 */
+async function downloadAudio(rawUrl: string): Promise<DownloadResult> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: "链接格式不正确，请粘贴 http(s):// 开头的音频地址" };
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { ok: false, error: "只支持 http(s) 链接" };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { redirect: "follow" });
+  } catch {
+    return { ok: false, error: "无法连接网络或链接已失效" };
+  }
+
+  if (!response.ok) return { ok: false, error: `服务器返回 ${response.status}` };
+  if (!response.body) return { ok: false, error: "服务器没有返回文件内容" };
+
+  const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  let nameFromUrl = "在线音频";
+  try {
+    nameFromUrl = decodeURIComponent(path.basename(url.pathname)) || "在线音频";
+  } catch {
+    // 非法转义时使用默认名字。
+  }
+
+  const urlExtension = path.extname(nameFromUrl).toLowerCase();
+  const extension = SUPPORTED.has(urlExtension) ? urlExtension : AUDIO_TYPES[contentType];
+  if (!extension) return { ok: false, error: "链接不是受支持的音频文件" };
+
+  const baseName = safeFileName(path.basename(nameFromUrl, path.extname(nameFromUrl)));
+  const directory = downloadDirectory();
+
+  try {
+    await mkdir(directory, { recursive: true });
+  } catch {
+    return { ok: false, error: "无法创建下载目录" };
+  }
+
+  const filePath = await uniqueFilePath(directory, baseName, extension);
+  const total = Number(response.headers.get("content-length") ?? 0);
+  let received = 0;
+
+  const handle = await open(filePath, "w");
+  try {
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      await handle.write(chunk);
+      received += chunk.byteLength;
+      if (received > MAX_DOWNLOAD_BYTES) throw new Error("文件超过 200MB");
+      if (total > 0) {
+        mainWindow?.webContents.send("download:progress", Math.round((received / total) * 100));
+      }
+    }
+  } catch (error) {
+    await handle.close();
+    await rm(filePath, { force: true });
+    const reason = error instanceof Error && error.message === "文件超过 200MB" ? error.message : "下载中断，请重试";
+    await writeLog("ERROR", "下载失败", `${url.href}：${String(error)}`);
+    return { ok: false, error: reason };
+  }
+
+  await handle.close();
+
+  const track = await describeTrack(filePath);
+  if ("reason" in track) {
+    await rm(filePath, { force: true });
+    return { ok: false, error: track.reason };
+  }
+
+  await writeLog(
+    "INFO",
+    "下载音频",
+    `${url.href} → ${filePath}（${Math.max(1, Math.round(received / 1024))} KB）`,
+  );
+  return { ok: true, track };
+}
+
 /** 从启动参数中挑出音频文件或文件夹路径。 */
 async function commandLineAudioPaths(): Promise<string[]> {
   const result: string[] = [];
@@ -241,6 +374,11 @@ function buildMenu(): void {
           label: "打开音频文件夹…",
           accelerator: "CmdOrCtrl+Shift+O",
           click: () => sendMenu("open-folder"),
+        },
+        {
+          label: "从网址下载音频…",
+          accelerator: "CmdOrCtrl+D",
+          click: () => sendMenu("download"),
         },
         { type: "separator" },
         { label: "退出", role: "quit" },
@@ -374,6 +512,13 @@ function registerIpc(): void {
     await writeLog("INFO", "打开文件夹对话框", `选择 ${result.filePaths.length} 个文件夹`);
     if (result.canceled || result.filePaths.length === 0) return { tracks: [], rejected: [] };
     return describePaths(result.filePaths);
+  });
+
+  ipcMain.handle("download:audio", async (_event, url: unknown): Promise<DownloadResult> => {
+    if (typeof url !== "string" || url.trim().length === 0) {
+      return { ok: false, error: "请先粘贴音频链接" };
+    }
+    return downloadAudio(url);
   });
 
   ipcMain.handle("files:describe", async (_event, paths: string[]): Promise<OpenResult> => {

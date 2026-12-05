@@ -8,6 +8,10 @@ import type { AdoplayApi, LogLevel, MenuAction, OpenResult, SavedState } from ".
 const api: AdoplayApi = {
   openFiles: () => ipcRenderer.invoke("dialog:open"),
   openFolder: () => ipcRenderer.invoke("dialog:open-folder"),
+  downloadAudio: (url: string) => ipcRenderer.invoke("download:audio", url),
+  onDownloadProgress: (callback: (percent: number) => void) => {
+    ipcRenderer.on("download:progress", (_event, percent: number) => callback(percent));
+  },
   describePaths: (paths) => ipcRenderer.invoke("files:describe", paths),
   pathForFile: (file) => webUtils.getPathForFile(file),
   log: (level: LogLevel, event: string, detail: string) =>

@@ -6,6 +6,9 @@ export type PlayerStatus = "idle" | "stopped" | "playing" | "paused";
 /** 状态机事件。 */
 export type PlayerEvent = "open" | "play" | "pause" | "stop" | "ended" | "error";
 
+/** 循环模式：顺序播放 / 单曲循环 / 列表循环。 */
+export type RepeatMode = "off" | "one" | "all";
+
 /** 一首曲目。url 为渲染进程可直接播放的 file:// 地址。 */
 export interface Track {
   id: string;
@@ -28,7 +31,20 @@ export interface OpenResult {
 }
 
 /** 原生菜单派发给渲染进程的动作。 */
-export type MenuAction = "open" | "open-folder" | "toggle" | "stop" | "next" | "prev" | "mute";
+export type MenuAction =
+  | "open"
+  | "open-folder"
+  | "download"
+  | "toggle"
+  | "stop"
+  | "next"
+  | "prev"
+  | "mute";
+
+/** 在线下载音频的结果。 */
+export type DownloadResult =
+  | { ok: true; track: Track }
+  | { ok: false; error: string };
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
@@ -48,6 +64,8 @@ export interface SavedState {
 export interface AdoplayApi {
   openFiles(): Promise<OpenResult>;
   openFolder(): Promise<OpenResult>;
+  downloadAudio(url: string): Promise<DownloadResult>;
+  onDownloadProgress(callback: (percent: number) => void): void;
   describePaths(paths: string[]): Promise<OpenResult>;
   pathForFile(file: File): string;
   log(level: LogLevel, event: string, detail: string): void;

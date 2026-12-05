@@ -36,6 +36,7 @@
             <li><span>播放 / 暂停</span><kbd>空格</kbd></li>
             <li><span>打开文件</span><kbd>Ctrl+O</kbd></li>
             <li><span>打开文件夹</span><kbd>Ctrl+Shift+O</kbd></li>
+            <li><span>下载音频</span><kbd>Ctrl+D</kbd></li>
             <li><span>静音</span><kbd>M</kbd></li>
             <li><span>上一首 / 下一首</span><kbd>Ctrl+← →</kbd></li>
           </ul>
@@ -73,7 +74,10 @@
               <button id="btn-open" class="btn pill primary" type="button" title="打开文件 (Ctrl+O)">
                 打开文件
               </button>
-              <span class="hero-hint">上次的列表与音量会自动恢复</span>
+              <button id="btn-download" class="btn pill secondary" type="button" title="从网址下载音频 (Ctrl+D)">
+                下载音频
+              </button>
+              <span class="hero-hint">上次的列表、音量与位置会自动恢复</span>
             </div>
           </section>
 
@@ -159,7 +163,17 @@
           </div>
 
           <div class="volume">
-            <button id="btn-mute" class="btn icon" type="button" title="静音 (M)" aria-label="静音">
+                          <button
+                id="btn-repeat"
+                class="btn icon repeat"
+                type="button"
+                title="循环模式：顺序播放（点击切换）"
+                aria-label="循环模式"
+                data-mode="off"
+              >
+                ➡
+              </button>
+              <button id="btn-mute" class="btn icon" type="button" title="静音 (M)" aria-label="静音">
               🔊
             </button>
             <input
@@ -175,6 +189,28 @@
             <span id="volume-value" class="time">80</span>
           </div>
         </footer>
+      </div>
+    </div>
+
+    <div id="download-modal" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="download-title">
+        <p class="eyebrow">在线音频</p>
+        <h3 id="download-title">从网址下载音频</h3>
+        <p class="modal-desc">
+          粘贴以 http(s):// 开头的音频地址（MP3 / WAV / OGG / FLAC / M4A），下载完成后自动加入播放列表。
+        </p>
+        <input
+          id="download-url"
+          class="modal-input"
+          type="url"
+          placeholder="https://example.com/song.mp3"
+          spellcheck="false"
+        />
+        <p id="download-status" class="modal-status">文件会保存到「下载/ADOPLAY」，不会覆盖同名文件。</p>
+        <div class="modal-actions">
+          <button id="btn-download-close" class="btn ghost" type="button">取消</button>
+          <button id="btn-download-confirm" class="btn pill primary" type="button">开始下载</button>
+        </div>
       </div>
     </div>
 

@@ -2,7 +2,7 @@
  * 视图层（MVC 中的 V）—— 只负责把状态渲染到界面，不包含业务逻辑。
  * 所有控件都通过 id 查询，按钮的启用状态完全由模型状态决定。
  */
-import type { PlayerStatus, Track } from "../../shared/types";
+import type { PlayerStatus, RepeatMode, Track } from "../../shared/types";
 import { formatTime, type ModelSnapshot } from "../model/playerModel";
 
 const STATUS_TEXT: Record<PlayerStatus, string> = {
@@ -10,6 +10,12 @@ const STATUS_TEXT: Record<PlayerStatus, string> = {
   stopped: "停止",
   playing: "播放中",
   paused: "暂停",
+};
+
+const REPEAT_TEXT: Record<RepeatMode, { icon: string; label: string }> = {
+  off: { icon: "➡", label: "顺序播放" },
+  one: { icon: "🔂", label: "单曲循环" },
+  all: { icon: "🔁", label: "列表循环" },
 };
 
 function byId<T extends Element>(id: string): T {
@@ -41,6 +47,12 @@ export class PlayerView {
   readonly #btnNext = byId<HTMLButtonElement>("btn-next");
   readonly #btnClear = byId<HTMLButtonElement>("btn-clear");
   readonly #btnMute = byId<HTMLButtonElement>("btn-mute");
+  readonly #btnRepeat = byId<HTMLButtonElement>("btn-repeat");
+
+  readonly #downloadModal = byId<HTMLDivElement>("download-modal");
+  readonly #downloadUrl = byId<HTMLInputElement>("download-url");
+  readonly #downloadStatus = byId<HTMLParagraphElement>("download-status");
+  readonly #btnDownloadConfirm = byId<HTMLButtonElement>("btn-download-confirm");
 
   readonly progress = byId<HTMLInputElement>("progress");
   readonly volume = byId<HTMLInputElement>("volume");
@@ -107,6 +119,12 @@ export class PlayerView {
     this.#btnMute.textContent = snapshot.muted || snapshot.volume === 0 ? "🔇" : "🔊";
     this.#btnMute.setAttribute("aria-label", snapshot.muted ? "取消静音" : "静音");
 
+    const repeat = REPEAT_TEXT[snapshot.repeatMode];
+    this.#btnRepeat.textContent = repeat.icon;
+    this.#btnRepeat.dataset.mode = snapshot.repeatMode;
+    this.#btnRepeat.title = `循环模式：${repeat.label}（点击切换）`;
+    this.#btnRepeat.setAttribute("aria-label", `循环模式：${repeat.label}`);
+
     if (!this.#seeking) this.setTime(snapshot.currentTime, snapshot.duration);
   }
 
@@ -119,6 +137,36 @@ export class PlayerView {
     this.#toastTimer = setTimeout(() => {
       this.#toast.classList.remove("is-visible");
     }, 2800);
+  }
+
+  get downloadUrl(): HTMLInputElement {
+    return this.#downloadUrl;
+  }
+
+  get downloadDialogHidden(): boolean {
+    return this.#downloadModal.hidden === true;
+  }
+
+  openDownloadDialog(): void {
+    this.#downloadModal.hidden = false;
+    this.#downloadUrl.focus();
+    this.#downloadUrl.select();
+  }
+
+  closeDownloadDialog(): void {
+    this.#downloadModal.hidden = true;
+    this.setDownloadStatus("文件会保存到「下载/ADOPLAY」，不会覆盖同名文件。");
+  }
+
+  setDownloadBusy(busy: boolean): void {
+    this.#btnDownloadConfirm.disabled = busy;
+    this.#downloadUrl.disabled = busy;
+    this.#btnDownloadConfirm.textContent = busy ? "下载中…" : "开始下载";
+  }
+
+  setDownloadStatus(text: string, kind: "" | "error" = ""): void {
+    this.#downloadStatus.textContent = text;
+    this.#downloadStatus.dataset.kind = kind;
   }
 
   setDropActive(active: boolean): void {

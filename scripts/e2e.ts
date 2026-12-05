@@ -10,7 +10,7 @@
  *   bun run scripts/e2e.ts                                  （开发版本）
  *   ADOPLAY_EXE=release/win-unpacked/ADOPLAY.exe bun run ... （打包版本）
  */
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -22,6 +22,7 @@ const samples = ["示例-音调A4.mp3", "示例-音调C5.wav", "示例-音调E5.
 
 /** 默认使用临时配置目录，避免本机已有设置影响自检；可用 ADOPLAY_USER_DATA 覆盖。 */
 const userDataDir = process.env.ADOPLAY_USER_DATA ?? path.join(tmpdir(), "adoplay-e2e");
+const downloadDir = path.join(tmpdir(), "adoplay-e2e-downloads");
 await rm(userDataDir, { recursive: true, force: true });
 await mkdir(userDataDir, { recursive: true });
 
@@ -75,7 +76,7 @@ async function launch(extraArgs: string[]): Promise<Session> {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, ADOPLAY_USER_DATA: userDataDir },
+    env: { ...process.env, ADOPLAY_USER_DATA: userDataDir, ADOPLAY_DOWNLOAD_DIR: downloadDir },
   });
 
   async function findPage(): Promise<PageTarget | null> {
@@ -325,6 +326,41 @@ check("可定位到最后一首结尾", await seekNearEnd(phaseA), "已跳到结
 await sleep(2200);
 check("列表末尾结束后回到停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
 check("结束后时间归零", (await phaseA.text("time-current")) === "00:00", "时间：00:00");
+const endedName = await phaseA.text("now-name");
+
+// 循环模式：顺序 → 单曲循环 → 列表循环
+await phaseA.evaluate('document.getElementById("btn-repeat").click()');
+check(
+  "切换到单曲循环",
+  (await phaseA.evaluate('document.getElementById("btn-repeat").dataset.mode')) === "one",
+  "模式：单曲循环",
+);
+await phaseA.evaluate('document.getElementById("btn-play").click()');
+await sleep(400);
+check("可定位到单曲结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
+await sleep(2200);
+const loopedName = await phaseA.text("now-name");
+check(
+  "单曲循环保持同一首",
+  loopedName === endedName && (await phaseA.text("status-pill")) === "播放中",
+  `${endedName} → ${loopedName}`,
+);
+
+await phaseA.evaluate('document.getElementById("btn-repeat").click()');
+check(
+  "切换到列表循环",
+  (await phaseA.evaluate('document.getElementById("btn-repeat").dataset.mode')) === "all",
+  "模式：列表循环",
+);
+check("可定位到列表最后一首结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
+await sleep(2200);
+check(
+  "列表循环回到第一首",
+  (await phaseA.text("now-name")) === firstName && (await phaseA.text("status-pill")) === "播放中",
+  `当前：${await phaseA.text("now-name")}`,
+);
+await phaseA.evaluate('document.getElementById("btn-stop").click()');
+await sleep(300);
 
 // 把音量设为 35，等待防抖保存后退出，供阶段 B 恢复
 await phaseA.evaluate(
@@ -344,7 +380,7 @@ await phaseA2.evaluate('document.getElementById("btn-pause").click()');
 await sleep(200);
 // 暂停状态下定位，位置不会被继续播放推着走。
 await phaseA2.evaluate(
-  '(() => { const p=document.getElementById("progress"); p.value="600"; p.dispatchEvent(new Event("input",{bubbles:true})); p.dispatchEvent(new Event("change",{bubbles:true})); })()',
+  '(() => { const p=document.getElementById("progress"); p.value="500"; p.dispatchEvent(new Event("input",{bubbles:true})); p.dispatchEvent(new Event("change",{bubbles:true})); })()',
 );
 await sleep(900);
 await phaseA2.close();
@@ -362,12 +398,12 @@ check("恢复后状态为停止", (await phaseB.text("status-pill")) === "停止
 check("恢复音量", Math.abs((await phaseB.volume()) - 0.35) < 0.01, `音量：${await phaseB.volume()}`);
 check("恢复后可直接播放", (await phaseB.disabled("btn-play")) === false, "播放按钮可用");
 
-const restoredTime = await phaseB.waitForText("time-current", "00:04");
-check("恢复上次播放位置", restoredTime === "00:04", `位置：${restoredTime}`);
+const restoredTime = await phaseB.waitForText("time-current", "00:06");
+check("恢复上次播放位置", restoredTime === "00:06", `位置：${restoredTime}`);
 const restoredProgress = String(
   await phaseB.evaluate('document.getElementById("progress").value'),
 );
-check("恢复进度条位置", restoredProgress === "600", `进度：${restoredProgress}`);
+check("恢复进度条位置", restoredProgress === "500", `进度：${restoredProgress}`);
 
 await phaseB.evaluate('document.getElementById("btn-stop").click()');
 await sleep(300);
@@ -407,7 +443,48 @@ check(
   `列表 ${await phaseE.text("track-count")}`,
 );
 check("文件夹导入后可直接播放", (await phaseE.disabled("btn-play")) === false, "播放按钮可用");
+await sleep(900); // 等待防抖保存完成
 await phaseE.close();
+
+// ── 阶段 F：从网址下载音频（本地 HTTP 服务，不依赖外网）────────────────
+const downloadServer = Bun.serve({
+  port: 0,
+  fetch() {
+    return new Response(Bun.file(samples[0]), { headers: { "content-type": "audio/mpeg" } });
+  },
+});
+
+const phaseF = await launch([]);
+await phaseF.waitForText("track-count", "3 首");
+await phaseF.evaluate('document.getElementById("btn-download").click()');
+check(
+  "打开下载弹窗",
+  (await phaseF.evaluate('document.getElementById("download-modal").hidden')) === false,
+  "弹窗已显示",
+);
+await phaseF.evaluate(
+  `(() => { const input=document.getElementById("download-url"); input.value="http://127.0.0.1:${downloadServer.port}/sample.mp3"; })()`,
+);
+await phaseF.evaluate('document.getElementById("btn-download-confirm").click()');
+check(
+  "在线下载加入列表",
+  (await phaseF.waitForText("track-count", "4 首", 100)) === "4 首",
+  `列表 ${await phaseF.text("track-count")}`,
+);
+const downloadedFiles = await readdir(downloadDir);
+check(
+  "下载文件已保存",
+  downloadedFiles.includes("sample.mp3"),
+  `文件：${downloadedFiles.join("，") || "无"}`,
+);
+check(
+  "下载完成后弹窗关闭",
+  (await phaseF.evaluate('document.getElementById("download-modal").hidden')) === true,
+  "弹窗已关闭",
+);
+await phaseF.close();
+downloadServer.stop(true);
+await rm(downloadDir, { recursive: true, force: true });
 
 check("运行期间无未捕获异常", runtimeErrors.length === 0, runtimeErrors.join("; ") || "无异常");
 

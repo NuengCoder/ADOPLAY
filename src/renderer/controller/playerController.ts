@@ -2,7 +2,7 @@
  * 控制器层（MVC 中的 C）—— 绑定界面事件，协调模型与视图。
  * 事件驱动：用户操作 → 事件 → 控制器 → 模型更新 → 视图刷新。
  */
-import type { MenuAction, OpenResult } from "../../shared/types";
+import type { MenuAction, OpenResult, RepeatMode } from "../../shared/types";
 import { log } from "../log";
 import { setupMediaSession } from "../mediaSession";
 import type { PlayerModel } from "../model/playerModel";
@@ -33,6 +33,7 @@ export class PlayerController {
     this.#bindMenu();
     this.#bindOpenRequested();
     this.#bindPersistence();
+    this.#bindDownload();
     this.#bindWindow();
 
     setupMediaSession(this.model);
@@ -89,6 +90,11 @@ export class PlayerController {
     this.#on("btn-next", "click", () => void this.model.next());
     this.#on("btn-clear", "click", () => this.model.clear());
     this.#on("btn-mute", "click", () => this.model.toggleMute());
+    this.#on("btn-repeat", "click", () => {
+      this.model.cycleRepeat();
+      const labels: Record<RepeatMode, string> = { off: "顺序播放", one: "单曲循环", all: "列表循环" };
+      this.view.showToast(`循环模式：${labels[this.model.snapshot.repeatMode]}`, "info");
+    });
   }
 
   #bindPlaylist(): void {
@@ -248,6 +254,9 @@ export class PlayerController {
         case "open-folder":
           void this.openFolder();
           break;
+        case "download":
+          this.view.openDownloadDialog();
+          break;
         case "toggle":
           void this.model.toggle();
           break;
@@ -272,6 +281,61 @@ export class PlayerController {
       // 先等启动恢复完成，避免恢复把命令行传入的曲目清空。
       void this.#restorePromise.then(() => this.#applyOpenResult(result));
     });
+  }
+
+  /** 在线下载：弹窗、进度与完成后的加入列表。 */
+  #bindDownload(): void {
+    this.#on("btn-download", "click", () => this.view.openDownloadDialog());
+    this.#on("btn-download-close", "click", () => this.view.closeDownloadDialog());
+    this.#on("btn-download-confirm", "click", () => void this.downloadOnline());
+
+    window.adoplay.onDownloadProgress((percent) => {
+      this.view.setDownloadStatus(`正在下载… ${percent}%`);
+    });
+
+    this.view.downloadUrl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") void this.downloadOnline();
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !this.view.downloadDialogHidden) {
+        this.view.closeDownloadDialog();
+      }
+    });
+  }
+
+  /** 从网址下载音频，完成后自动加入播放列表。 */
+  async downloadOnline(): Promise<void> {
+    const url = this.view.downloadUrl.value.trim();
+    if (!url) {
+      this.view.setDownloadStatus("请先粘贴音频链接", "error");
+      return;
+    }
+
+    this.view.setDownloadBusy(true);
+    this.view.setDownloadStatus("正在连接…");
+    log("INFO", "开始下载", url);
+
+    try {
+      const result = await window.adoplay.downloadAudio(url);
+      if (!result.ok) {
+        this.view.setDownloadStatus(`下载失败：${result.error}`, "error");
+        log("ERROR", "下载失败", result.error);
+        return;
+      }
+
+      this.view.closeDownloadDialog();
+      const added = this.model.addTracks([result.track]);
+      this.view.showToast(
+        added > 0 ? `已下载：${result.track.name}` : "该音频已经在播放列表中",
+        "info",
+      );
+    } catch (error) {
+      this.view.setDownloadStatus("下载失败，请检查网络后重试", "error");
+      log("ERROR", "下载失败", String(error));
+    } finally {
+      this.view.setDownloadBusy(false);
+    }
   }
 
   #bindPersistence(): void {
