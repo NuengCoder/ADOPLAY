@@ -1,0 +1,69 @@
+# NTCRANFILE — ntc task runner configuration
+# Usage:
+#   ntc ran                   → 构建（默认任务）
+#   ntc ran <name>            → 运行指定任务
+#   ntc ran list              → 列出全部任务
+#   ntc ran check             → 校验本文件
+#   ntc ran --dry-run <name>  → 只显示将要执行的命令
+
+[vars]
+DIST = "dist"
+RELEASE = "release"
+
+# ── 任务 ──────────────────────────────────────────────────────────────
+[targets]
+
+# 默认任务：构建到 dist/
+[targets.standalone]
+deps = []
+cmd = "bun run build"
+
+# 安装依赖
+[targets.install]
+deps = []
+cmd = "bun install"
+
+# 打包主进程、预加载脚本与渲染进程
+[targets.build]
+deps = []
+cmd = "bun run scripts/build.ts"
+
+# 类型检查
+[targets.typecheck]
+deps = []
+cmd = "bunx tsc --noEmit"
+
+# 单元测试（状态机与播放列表）
+[targets.test]
+deps = []
+cmd = "bun test"
+
+# 端到端自检：启动真实应用，自动验证播放流程并截图
+[targets.e2e]
+deps = ["build"]
+cmd = "bun run scripts/e2e.ts"
+
+# 生成示例音频素材（MP3 / WAV / OGG）
+[targets.samples]
+deps = []
+cmd = "bun run scripts/make-samples.ts"
+
+# 构建后启动应用
+[targets.start]
+deps = ["build"]
+cmd = "electron ."
+
+# 打包为 Windows 免安装可执行文件（输出到 release/）
+[targets.dist]
+deps = ["build"]
+cmd = "bunx electron-builder --win --x64"
+
+# 只做目录打包，便于自查产物内容
+[targets.pack]
+deps = ["build"]
+cmd = "bunx electron-builder --win --dir"
+
+# 清理构建产物
+[targets.clean]
+deps = []
+cmd = "rm -rf $(DIST) $(RELEASE)"

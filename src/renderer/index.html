@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; media-src 'self' file:; style-src 'self'; script-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ADOPLAY 桌面音频播放器</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">▶</span>
+          <div>
+            <h1>ADOPLAY</h1>
+            <p>桌面音频播放器</p>
+          </div>
+        </div>
+
+        <div class="now-bar">
+          <div class="now-info">
+            <span id="now-name" class="now-name">未选择曲目</span>
+            <span id="now-format" class="tag">—</span>
+          </div>
+          <span id="status-pill" class="pill" data-status="idle">空闲</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel" aria-labelledby="playlist-title">
+          <div class="panel-head">
+            <h2 id="playlist-title">
+              播放列表
+              <span id="track-count" class="count">0 首</span>
+            </h2>
+            <button id="btn-clear" class="btn ghost" type="button" disabled>清空列表</button>
+          </div>
+
+          <ul id="playlist" class="playlist" aria-label="播放列表"></ul>
+          <p id="empty-hint" class="empty">
+            播放列表为空<br />
+            <span>点击「打开文件」，或把音频文件拖进窗口</span>
+          </p>
+        </section>
+      </main>
+
+      <footer class="controlbar">
+        <div class="progress-row">
+          <span id="time-current" class="time">00:00</span>
+          <input
+            id="progress"
+            class="range"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+            aria-label="播放进度"
+            disabled
+          />
+          <span id="time-total" class="time">00:00</span>
+        </div>
+
+        <div class="buttons-row">
+          <div class="transport">
+            <button id="btn-open" class="btn primary" type="button" title="打开文件 (Ctrl+O)">
+              打开文件
+            </button>
+            <button id="btn-prev" class="btn" type="button" title="上一首 (Ctrl+←)" disabled>
+              上一首
+            </button>
+            <button id="btn-play" class="btn" type="button" title="播放 (空格)" disabled>播放</button>
+            <button id="btn-pause" class="btn" type="button" title="暂停 (空格)" disabled>暂停</button>
+            <button id="btn-stop" class="btn" type="button" title="停止" disabled>停止</button>
+            <button id="btn-next" class="btn" type="button" title="下一首 (Ctrl+→)" disabled>
+              下一首
+            </button>
+          </div>
+
+          <div class="volume">
+            <button id="btn-mute" class="btn icon" type="button" title="静音 (M)" aria-label="静音">
+              🔊
+            </button>
+            <input
+              id="volume"
+              class="range volume-range"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="80"
+              aria-label="音量"
+            />
+            <span id="volume-value" class="time">80</span>
+          </div>
+        </div>
+
+        <p class="shortcuts">
+          快捷键：空格 播放/暂停 · Ctrl+O 打开文件 · M 静音 · Ctrl+← / Ctrl+→ 上一首 / 下一首
+        </p>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="drop-overlay" class="drop-overlay"><div>松开鼠标，添加音频文件</div></div>
+    <audio id="audio"></audio>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+everytime you edit something you must edit the docs as well like CHANGELOG.md , README.md
+you are allow to use git add , commit , push , pull , fetch , reset , rebase , merge , switch -c
+i have NTCRANFILE.toml you can think of it as MAKEFILE but you need to use ntc ran , you can check ntc --version first and ntc ran help to verify , ntc ran check to check syntax correct for NTCRANFILE.toml cause user will use this to run , test , reset , build , install dependencies
