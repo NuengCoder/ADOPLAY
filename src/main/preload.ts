@@ -7,6 +7,7 @@ import type { AdoplayApi, LogLevel, MenuAction, OpenResult, SavedState } from ".
 
 const api: AdoplayApi = {
   openFiles: () => ipcRenderer.invoke("dialog:open"),
+  openFolder: () => ipcRenderer.invoke("dialog:open-folder"),
   describePaths: (paths) => ipcRenderer.invoke("files:describe", paths),
   pathForFile: (file) => webUtils.getPathForFile(file),
   log: (level: LogLevel, event: string, detail: string) =>

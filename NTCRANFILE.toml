@@ -51,7 +51,7 @@ cmd = "bun run scripts/make-samples.ts"
 # 构建后启动应用
 [targets.start]
 deps = ["build"]
-cmd = "electron ."
+cmd = "bun run electron ."
 
 # 打包为 Windows 免安装可执行文件（输出到 release/）
 [targets.dist]
@@ -66,4 +66,4 @@ cmd = "bunx electron-builder --win --dir"
 # 清理构建产物
 [targets.clean]
 deps = []
-cmd = "rm -rf $(DIST) $(RELEASE)"
+cmd = "ntc rmd $(DIST) , $(RELEASE)"

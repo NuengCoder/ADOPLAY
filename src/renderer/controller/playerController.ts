@@ -48,6 +48,17 @@ export class PlayerController {
     }
   }
 
+  /** 打开文件夹对话框，递归加入其中的音频文件。 */
+  async openFolder(): Promise<void> {
+    try {
+      const result = await window.adoplay.openFolder();
+      this.#applyOpenResult(result);
+    } catch (error) {
+      log("ERROR", "打开文件夹失败", String(error));
+      this.view.showToast("打开文件夹失败，请重试", "error");
+    }
+  }
+
   #bindModel(): void {
     this.model.on("change", () => {
       this.view.render(this.model.snapshot);
@@ -226,6 +237,9 @@ export class PlayerController {
       switch (action) {
         case "open":
           void this.openFiles();
+          break;
+        case "open-folder":
+          void this.openFolder();
           break;
         case "toggle":
           void this.model.toggle();

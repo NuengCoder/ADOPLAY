@@ -378,6 +378,16 @@ await phaseC.close();
 const phaseD = await launch([]);
 check("关闭窗口后进程退出", await phaseD.closeWindow(), "进程已退出");
 
+// ── 阶段 E：命令行传入文件夹，递归导入音频 ───────────────────────────
+const phaseE = await launch([path.join(root, "assets/samples")]);
+check(
+  "命令行打开文件夹",
+  (await phaseE.waitForText("track-count", "3 首")) === "3 首",
+  `列表 ${await phaseE.text("track-count")}`,
+);
+check("文件夹导入后可直接播放", (await phaseE.disabled("btn-play")) === false, "播放按钮可用");
+await phaseE.close();
+
 check("运行期间无未捕获异常", runtimeErrors.length === 0, runtimeErrors.join("; ") || "无异常");
 
 const failed = checks.filter((item) => !item.ok);

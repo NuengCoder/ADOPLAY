@@ -3,7 +3,7 @@
  * 只负责「外壳」相关的工作，播放逻辑全部在渲染进程的 MVC 中完成。
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
-import { appendFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
@@ -111,12 +111,80 @@ async function describeTrack(filePath: string): Promise<Track | RejectedFile> {
   };
 }
 
-/** 批量校验路径，挑出可播放的曲目与被拒绝的文件。 */
-async function describePaths(filePaths: string[]): Promise<OpenResult> {
-  const tracks: Track[] = [];
+/** 递归扫描目录时的上限，避免误选硬盘根目录时卡死。 */
+const MAX_SCANNED_FILES = 2000;
+const MAX_SCAN_DEPTH = 8;
+
+/**
+ * 把「文件或文件夹」展开为音频文件路径。
+ * 缺失的路径原样保留，交给 describeTrack 给出「不存在」的拒绝原因；
+ * 没有音频文件的空文件夹会以拒绝项返回，便于界面给出中文提示。
+ */
+async function collectAudioFiles(inputPaths: string[]): Promise<{ files: string[]; rejected: RejectedFile[] }> {
+  const files: string[] = [];
   const rejected: RejectedFile[] = [];
 
-  for (const filePath of filePaths) {
+  const walk = async (directory: string, depth: number): Promise<void> => {
+    if (depth > MAX_SCAN_DEPTH || files.length >= MAX_SCANNED_FILES) return;
+
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    entries.sort((left, right) => left.name.localeCompare(right.name));
+
+    for (const entry of entries) {
+      if (files.length >= MAX_SCANNED_FILES) return;
+      const fullPath = path.join(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        await walk(fullPath, depth + 1);
+        continue;
+      }
+
+      if (entry.isFile() && SUPPORTED.has(path.extname(entry.name).toLowerCase())) {
+        files.push(fullPath);
+      }
+    }
+  };
+
+  for (const input of inputPaths) {
+    let info;
+    try {
+      info = await stat(input);
+    } catch {
+      files.push(input);
+      continue;
+    }
+
+    if (!info.isDirectory()) {
+      files.push(input);
+      continue;
+    }
+
+    const before = files.length;
+    await walk(input, 0);
+    const found = files.length - before;
+    await writeLog("INFO", "扫描文件夹", `${input} 找到 ${found} 个音频文件`);
+
+    if (found === 0) {
+      rejected.push({ name: path.basename(input), reason: "文件夹中没有可播放的音频文件" });
+    }
+  }
+
+  return { files, rejected };
+}
+
+/** 批量校验路径（支持文件夹），挑出可播放的曲目与被拒绝的文件。 */
+async function describePaths(inputPaths: string[]): Promise<OpenResult> {
+  const { files, rejected: emptyFolders } = await collectAudioFiles(inputPaths);
+  const tracks: Track[] = [];
+  const rejected: RejectedFile[] = [...emptyFolders];
+
+  for (const filePath of files) {
     const result = await describeTrack(filePath);
     if ("reason" in result) rejected.push(result);
     else tracks.push(result);
@@ -125,13 +193,29 @@ async function describePaths(filePaths: string[]): Promise<OpenResult> {
   return { tracks, rejected };
 }
 
-/** 从启动参数中挑出音频文件路径。 */
-function commandLineAudioPaths(): string[] {
-  return process.argv.slice(1).filter((arg) => {
-    if (arg.startsWith("-")) return false;
+/** 从启动参数中挑出音频文件或文件夹路径。 */
+async function commandLineAudioPaths(): Promise<string[]> {
+  const result: string[] = [];
+  // 开发时 argv[1] 是应用目录（`electron .`），打包后 argv[1] 才是用户参数。
+  const args = process.argv.slice(app.isPackaged ? 1 : 2);
+
+  for (const arg of args) {
+    if (arg.startsWith("-")) continue;
+
     const extension = path.extname(arg).toLowerCase();
-    return extension.length > 0 && SUPPORTED.has(extension);
-  });
+    if (SUPPORTED.has(extension)) {
+      result.push(arg);
+      continue;
+    }
+
+    try {
+      if ((await stat(arg)).isDirectory()) result.push(arg);
+    } catch {
+      // 不存在的参数交给 describePaths 报告。
+    }
+  }
+
+  return result;
 }
 
 function sendMenu(action: MenuAction): void {
@@ -144,6 +228,11 @@ function buildMenu(): void {
       label: "文件(F)",
       submenu: [
         { label: "打开音频文件…", accelerator: "CmdOrCtrl+O", click: () => sendMenu("open") },
+        {
+          label: "打开音频文件夹…",
+          accelerator: "CmdOrCtrl+Shift+O",
+          click: () => sendMenu("open-folder"),
+        },
         { type: "separator" },
         { label: "退出", role: "quit" },
       ],
@@ -231,10 +320,11 @@ function createWindow(): void {
 
   // 启动时命令行传入的音频文件（也用于「打开方式」关联）。
   mainWindow.webContents.on("did-finish-load", () => {
-    const files = commandLineAudioPaths();
-    if (files.length === 0) return;
-    void describePaths(files).then((result) => {
-      mainWindow?.webContents.send("files:open", result);
+    void commandLineAudioPaths().then((files) => {
+      if (files.length === 0) return;
+      void describePaths(files).then((result) => {
+        mainWindow?.webContents.send("files:open", result);
+      });
     });
   });
   mainWindow.on("closed", () => {
@@ -259,6 +349,20 @@ function registerIpc(): void {
       : await dialog.showOpenDialog(options);
 
     await writeLog("INFO", "打开文件对话框", `选择 ${result.filePaths.length} 个文件`);
+    if (result.canceled || result.filePaths.length === 0) return { tracks: [], rejected: [] };
+    return describePaths(result.filePaths);
+  });
+
+  ipcMain.handle("dialog:open-folder", async (): Promise<OpenResult> => {
+    const options: Electron.OpenDialogOptions = {
+      title: "选择音频文件夹",
+      properties: ["openDirectory", "multiSelections"],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+
+    await writeLog("INFO", "打开文件夹对话框", `选择 ${result.filePaths.length} 个文件夹`);
     if (result.canceled || result.filePaths.length === 0) return { tracks: [], rejected: [] };
     return describePaths(result.filePaths);
   });

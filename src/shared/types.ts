@@ -28,7 +28,7 @@ export interface OpenResult {
 }
 
 /** 原生菜单派发给渲染进程的动作。 */
-export type MenuAction = "open" | "toggle" | "stop" | "next" | "prev" | "mute";
+export type MenuAction = "open" | "open-folder" | "toggle" | "stop" | "next" | "prev" | "mute";
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
@@ -45,6 +45,7 @@ export interface SavedState {
 /** 预加载脚本暴露给渲染进程的桥接接口。 */
 export interface AdoplayApi {
   openFiles(): Promise<OpenResult>;
+  openFolder(): Promise<OpenResult>;
   describePaths(paths: string[]): Promise<OpenResult>;
   pathForFile(file: File): string;
   log(level: LogLevel, event: string, detail: string): void;
