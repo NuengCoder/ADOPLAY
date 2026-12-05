@@ -47,7 +47,16 @@ function sanitizeState(value: unknown): SavedState | null {
       ? Math.min(Math.max(raw.currentIndex, -1), tracks.length - 1)
       : -1;
 
-  return { tracks, currentIndex, volume };
+  // 每首曲目的位置（秒）；忽略非法值，最多保存 500 条，超过一天视为异常。
+  const positions: Record<string, number> = {};
+  if (raw.positions && typeof raw.positions === "object" && !Array.isArray(raw.positions)) {
+    for (const [key, value] of Object.entries(raw.positions as Record<string, unknown>).slice(0, 500)) {
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
+      positions[key] = Math.min(Math.round(value * 10) / 10, 24 * 60 * 60);
+    }
+  }
+
+  return { tracks, currentIndex, volume, positions };
 }
 
 /** 原子写入状态文件（先写临时文件再重命名），避免中断时留下半个文件。 */

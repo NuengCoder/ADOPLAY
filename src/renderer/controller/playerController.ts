@@ -14,6 +14,8 @@ export class PlayerController {
   #seekTrackIndex = -1;
   /** 保存播放列表与音量的防抖定时器。 */
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 播放中定期保存位置的时间戳。 */
+  #lastAutoSave = 0;
   /** 启动恢复是否完成；命令行传入的文件要等恢复完成后再加入。 */
   #restorePromise: Promise<void> = Promise.resolve();
 
@@ -66,6 +68,11 @@ export class PlayerController {
 
     this.model.on("time", ({ currentTime, duration }) => {
       this.view.setTime(currentTime, duration);
+      // 播放中每 5 秒保存一次位置，异常退出时最多丢失 5 秒。
+      if (Date.now() - this.#lastAutoSave >= 5000) {
+        this.#lastAutoSave = Date.now();
+        this.#saveNow();
+      }
     });
 
     this.model.on("error", (message) => {
@@ -286,7 +293,7 @@ export class PlayerController {
       if (!saved) return;
 
       if (saved.tracks.length === 0) {
-        this.model.restore([], -1, saved.volume);
+        this.model.restore([], -1, saved.volume, {});
         return;
       }
 
@@ -304,7 +311,7 @@ export class PlayerController {
 
       const lastPath = saved.tracks[saved.currentIndex] ?? "";
       const index = lastPath ? result.tracks.findIndex((track) => track.path === lastPath) : -1;
-      this.model.restore(result.tracks, index, saved.volume);
+      this.model.restore(result.tracks, index, saved.volume, saved.positions);
     } catch (error) {
       log("ERROR", "恢复播放列表失败", String(error));
     }
@@ -323,11 +330,26 @@ export class PlayerController {
     }
 
     const snapshot = this.model.snapshot;
-    log("INFO", "保存状态", `${snapshot.tracks.length} 首，音量 ${snapshot.volume}`);
+    const positions: Record<string, number> = {};
+    for (const track of snapshot.tracks) {
+      const seconds = snapshot.positions.get(track.path);
+      if (seconds && seconds > 0) positions[track.path] = Math.round(seconds * 10) / 10;
+    }
+
+    const detail = Object.entries(positions)
+      .map(([path, seconds]) => `${path.split(/[\\/]/).pop() ?? path}=${seconds}s`)
+      .join("，");
+
+    log(
+      "INFO",
+      "保存状态",
+      `${snapshot.tracks.length} 首，音量 ${snapshot.volume}，位置 ${detail || "无"}`,
+    );
     window.adoplay.saveState({
       tracks: snapshot.tracks.map((track) => track.path),
       currentIndex: snapshot.currentIndex,
       volume: snapshot.volume,
+      positions,
     });
   }
 

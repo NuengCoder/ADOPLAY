@@ -17,6 +17,8 @@ export interface ModelSnapshot {
   duration: number;
   volume: number;
   muted: boolean;
+  /** 每首曲目的最后播放位置（秒）。 */
+  positions: ReadonlyMap<string, number>;
 }
 
 export interface TimeSnapshot {
@@ -39,16 +41,23 @@ export class PlayerModel {
   #duration = 0;
   #currentTime = 0;
   #lastError = "";
+  /** 每首曲目记住的播放位置（秒），切换曲目与重启后恢复。 */
+  #positions = new Map<string, number>();
+  /** 加载曲目后待应用的位置，等元数据就绪再定位。 */
+  #pendingSeek = 0;
 
   constructor(audio: HTMLAudioElement) {
     this.#engine = new AudioEngine(audio, {
       onTimeUpdate: (current, duration) => {
+        if (this.#applyPendingSeek(duration)) return;
         this.#currentTime = current;
         if (duration > 0) this.#duration = duration;
+        this.#rememberPosition(current);
         this.#emitTime(current, this.#duration);
       },
       onDurationChange: (duration) => {
         this.#duration = duration;
+        if (this.#applyPendingSeek(duration)) return;
         this.#emitTime(this.#currentTime, this.#duration);
       },
       onEnded: () => this.#handleEnded(),
@@ -74,6 +83,7 @@ export class PlayerModel {
       duration: this.#duration,
       volume: Math.round(this.#engine.volume * 100),
       muted: this.#engine.muted,
+      positions: this.#positions,
     };
   }
 
@@ -105,16 +115,27 @@ export class PlayerModel {
   }
 
   /**
-   * 恢复上次启动时的播放列表与音量。
-   * 只加载当前曲目，不自动播放；没有选中曲目时保持空闲。
+   * 恢复上次启动时的播放列表、音量与每首的位置。
+   * 只加载当前曲目并定位到上次位置，不自动播放；没有选中曲目时保持空闲。
    */
-  restore(tracks: readonly Track[], currentIndex: number, volume: number): void {
+  restore(
+    tracks: readonly Track[],
+    currentIndex: number,
+    volume: number,
+    positions: Record<string, number>,
+  ): void {
     this.playlist.clear();
     this.#machine.reset();
     this.#engine.release();
     this.#engine.setVolume(volume / 100);
     this.#currentTime = 0;
     this.#duration = 0;
+    this.#pendingSeek = 0;
+    this.#positions.clear();
+
+    for (const [path, seconds] of Object.entries(positions)) {
+      if (Number.isFinite(seconds) && seconds > 0) this.#positions.set(path, seconds);
+    }
 
     const added = this.playlist.add(tracks);
     if (added > 0) {
@@ -176,6 +197,10 @@ export class PlayerModel {
     if (!result.changed) return;
     this.#engine.stop();
     this.#currentTime = 0;
+    this.#pendingSeek = 0;
+    // 主动停止表示要从头开始，清除这首记住的位置。
+    const path = this.playlist.current?.path;
+    if (path) this.#positions.delete(path);
     log("INFO", "停止", this.playlist.current?.name ?? "");
     this.#emitChange();
   }
@@ -218,11 +243,14 @@ export class PlayerModel {
     const { removed, removedCurrent } = this.playlist.removeAt(index);
     if (!removed) return;
 
+    this.#positions.delete(removed.path);
+
     if (removedCurrent) {
       this.#engine.release();
       this.#machine.transition("stop");
       this.#currentTime = 0;
       this.#duration = 0;
+      this.#pendingSeek = 0;
       log("INFO", "删除当前曲目", `${removed.name}，播放已停止`);
     } else {
       log("INFO", "删除曲目", removed.name);
@@ -239,14 +267,18 @@ export class PlayerModel {
     this.#machine.reset();
     this.#currentTime = 0;
     this.#duration = 0;
+    this.#pendingSeek = 0;
+    this.#positions.clear();
     log("INFO", "清空列表", "播放器回到空闲状态");
     this.#emitChange();
   }
 
   seek(seconds: number): void {
     if (this.#machine.status !== "playing" && this.#machine.status !== "paused") return;
+    this.#pendingSeek = 0;
     this.#engine.seek(seconds);
     this.#currentTime = this.#engine.currentTime;
+    this.#rememberPosition(this.#currentTime);
     this.#emitTime(this.#currentTime, this.#duration);
     log("INFO", "进度跳转", `${formatTime(this.#currentTime)} / ${formatTime(this.#duration)}`);
   }
@@ -273,24 +305,60 @@ export class PlayerModel {
     if (!track) return;
 
     this.#machine.transition("open");
-    this.#engine.load(track.url);
-    this.#currentTime = 0;
-    this.#duration = 0;
+    this.#loadAudio(track);
     log("INFO", "打开文件", `${track.path}（${track.format}）`);
     this.#emitChange();
   }
 
+  /** 加载音频并准备定位到这首上次的位置（元数据就绪后再跳）。 */
+  #loadAudio(track: Track): void {
+    this.#engine.load(track.url);
+    const saved = this.#positions.get(track.path) ?? 0;
+    this.#pendingSeek = saved > 0 ? saved : 0;
+    this.#currentTime = this.#pendingSeek;
+    this.#duration = 0;
+  }
+
+  /** 元数据就绪后应用待定位位置；返回 true 表示已经处理过这次时间事件。 */
+  #applyPendingSeek(duration: number): boolean {
+    if (this.#pendingSeek <= 0) return false;
+    if (duration <= 0) return true;
+
+    const target = Math.min(this.#pendingSeek, Math.max(duration - 0.1, 0));
+    this.#pendingSeek = 0;
+    this.#engine.seek(target);
+    this.#currentTime = target;
+    this.#rememberPosition(target);
+    this.#emitTime(target, duration);
+    return true;
+  }
+
+  /** 记住当前曲目的播放位置；接近开头时不记录。 */
+  #rememberPosition(seconds: number): void {
+    const path = this.playlist.current?.path;
+    if (!path) return;
+
+    if (!Number.isFinite(seconds) || seconds <= 0.5) {
+      this.#positions.delete(path);
+      return;
+    }
+
+    this.#positions.set(path, Math.round(seconds * 10) / 10);
+  }
+
   #handleEnded(): void {
     const hasNext = this.playlist.hasNext();
+    // 播放完毕的曲目下次从开头开始。
+    const endedPath = this.playlist.current?.path;
+    if (endedPath) this.#positions.delete(endedPath);
+    this.#pendingSeek = 0;
     this.#machine.transition("ended", { hasNext });
 
     if (hasNext) {
       this.playlist.selectNext();
       const track = this.playlist.current;
       if (!track) return;
-      this.#engine.load(track.url);
-      this.#currentTime = 0;
-      this.#duration = 0;
+      this.#loadAudio(track);
       log("INFO", "自动下一首", track.name);
       void this.#engine.play().catch(() => this.#handleError("播放下一首失败"));
       this.#emitChange();

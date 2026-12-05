@@ -335,7 +335,21 @@ const lastTrackName = await phaseA.text("now-name");
 check("退出前音量保存为 35", Math.abs((await phaseA.volume()) - 0.35) < 0.01, "音量：0.35");
 await phaseA.close();
 
-// ── 阶段 B：恢复列表与音量 ────────────────────────────────────────────
+// ── 阶段 A2：留下一个可恢复的播放位置 ────────────────────────────────
+const phaseA2 = await launch([]);
+await phaseA2.waitForText("track-count", "3 首");
+await phaseA2.evaluate('document.getElementById("btn-play").click()');
+await sleep(500);
+await phaseA2.evaluate('document.getElementById("btn-pause").click()');
+await sleep(200);
+// 暂停状态下定位，位置不会被继续播放推着走。
+await phaseA2.evaluate(
+  '(() => { const p=document.getElementById("progress"); p.value="600"; p.dispatchEvent(new Event("input",{bubbles:true})); p.dispatchEvent(new Event("change",{bubbles:true})); })()',
+);
+await sleep(900);
+await phaseA2.close();
+
+// ── 阶段 B：恢复列表、音量与播放位置 ──────────────────────────────────────
 const phaseB = await launch([]);
 
 check(
@@ -347,6 +361,13 @@ check("恢复当前曲目", (await phaseB.text("now-name")) === lastTrackName, `
 check("恢复后状态为停止", (await phaseB.text("status-pill")) === "停止", "状态：停止");
 check("恢复音量", Math.abs((await phaseB.volume()) - 0.35) < 0.01, `音量：${await phaseB.volume()}`);
 check("恢复后可直接播放", (await phaseB.disabled("btn-play")) === false, "播放按钮可用");
+
+const restoredTime = await phaseB.waitForText("time-current", "00:04");
+check("恢复上次播放位置", restoredTime === "00:04", `位置：${restoredTime}`);
+const restoredProgress = String(
+  await phaseB.evaluate('document.getElementById("progress").value'),
+);
+check("恢复进度条位置", restoredProgress === "600", `进度：${restoredProgress}`);
 
 await phaseB.evaluate('document.getElementById("btn-stop").click()');
 await sleep(300);

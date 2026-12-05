@@ -32,7 +32,7 @@ export type MenuAction = "open" | "open-folder" | "toggle" | "stop" | "next" | "
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
-/** 持久化的播放器状态：下次启动时恢复列表与音量。 */
+/** 持久化的播放器状态：下次启动时恢复列表、当前曲目、音量与每首的位置。 */
 export interface SavedState {
   /** 曲目文件路径，按列表顺序。 */
   tracks: string[];
@@ -40,6 +40,8 @@ export interface SavedState {
   currentIndex: number;
   /** 音量百分比 0-100。 */
   volume: number;
+  /** 每首曲目的最后播放位置（秒），键为文件路径。 */
+  positions: Record<string, number>;
 }
 
 /** 预加载脚本暴露给渲染进程的桥接接口。 */
