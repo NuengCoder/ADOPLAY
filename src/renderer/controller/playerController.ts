@@ -4,6 +4,7 @@
  */
 import type { MenuAction, OpenResult } from "../../shared/types";
 import { log } from "../log";
+import { setupMediaSession } from "../mediaSession";
 import type { PlayerModel } from "../model/playerModel";
 import type { PlayerView } from "../view/playerView";
 
@@ -11,6 +12,10 @@ export class PlayerController {
   #dragDepth = 0;
   /** 拖动进度条开始时所在的曲目，用于在拖动期间发生自动下一首时放弃跳转。 */
   #seekTrackIndex = -1;
+  /** 保存播放列表与音量的防抖定时器。 */
+  #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 启动恢复是否完成；命令行传入的文件要等恢复完成后再加入。 */
+  #restorePromise: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly model: PlayerModel,
@@ -25,7 +30,11 @@ export class PlayerController {
     this.#bindDragAndDrop();
     this.#bindMenu();
     this.#bindOpenRequested();
+    this.#bindPersistence();
     this.#bindWindow();
+
+    setupMediaSession(this.model);
+    this.#restorePromise = this.#restoreState();
   }
 
   /** 打开文件对话框，把选中的曲目加入列表。 */
@@ -238,13 +247,73 @@ export class PlayerController {
   }
 
   #bindOpenRequested(): void {
-    window.adoplay.onOpenRequested((result) => this.#applyOpenResult(result));
+    window.adoplay.onOpenRequested((result) => {
+      // 先等启动恢复完成，避免恢复把命令行传入的曲目清空。
+      void this.#restorePromise.then(() => this.#applyOpenResult(result));
+    });
+  }
+
+  #bindPersistence(): void {
+    this.model.on("change", () => this.#scheduleSave());
   }
 
   #bindWindow(): void {
     window.addEventListener("beforeunload", () => {
+      this.#saveNow();
       this.model.release();
       log("INFO", "窗口关闭", "已释放音频资源");
+    });
+  }
+
+  /** 启动时恢复上次的播放列表与音量（不自动播放）。 */
+  async #restoreState(): Promise<void> {
+    try {
+      const saved = await window.adoplay.loadState();
+      if (!saved) return;
+
+      if (saved.tracks.length === 0) {
+        this.model.restore([], -1, saved.volume);
+        return;
+      }
+
+      // 若用户在恢复完成前已经打开了文件，则不覆盖当前列表，只恢复音量。
+      if (this.model.snapshot.tracks.length > 0) {
+        this.model.setVolume(saved.volume);
+        log("INFO", "恢复播放列表", "已有打开的曲目，跳过列表恢复");
+        return;
+      }
+
+      const result = await window.adoplay.describePaths(saved.tracks);
+      if (result.rejected.length > 0) {
+        log("WARN", "恢复播放列表", `${result.rejected.length} 个文件已不存在或不可播放`);
+      }
+
+      const lastPath = saved.tracks[saved.currentIndex] ?? "";
+      const index = lastPath ? result.tracks.findIndex((track) => track.path === lastPath) : -1;
+      this.model.restore(result.tracks, index, saved.volume);
+    } catch (error) {
+      log("ERROR", "恢复播放列表失败", String(error));
+    }
+  }
+
+  /** 防抖保存，避免音量拖动时频繁写磁盘。 */
+  #scheduleSave(): void {
+    if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    this.#saveTimer = setTimeout(() => this.#saveNow(), 400);
+  }
+
+  #saveNow(): void {
+    if (this.#saveTimer) {
+      clearTimeout(this.#saveTimer);
+      this.#saveTimer = null;
+    }
+
+    const snapshot = this.model.snapshot;
+    log("INFO", "保存状态", `${snapshot.tracks.length} 首，音量 ${snapshot.volume}`);
+    window.adoplay.saveState({
+      tracks: snapshot.tracks.map((track) => track.path),
+      currentIndex: snapshot.currentIndex,
+      volume: snapshot.volume,
     });
   }
 

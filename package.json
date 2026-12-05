@@ -25,10 +25,15 @@
       "dist/**/*",
       "package.json"
     ],
+    "icon": "assets/app.ico",
     "extraResources": [
       {
         "from": "assets/samples",
         "to": "samples"
+      },
+      {
+        "from": "assets/app.ico",
+        "to": "app.ico"
       }
     ],
     "win": {

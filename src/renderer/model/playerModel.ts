@@ -104,6 +104,31 @@ export class PlayerModel {
     return added;
   }
 
+  /**
+   * 恢复上次启动时的播放列表与音量。
+   * 只加载当前曲目，不自动播放；没有选中曲目时保持空闲。
+   */
+  restore(tracks: readonly Track[], currentIndex: number, volume: number): void {
+    this.playlist.clear();
+    this.#machine.reset();
+    this.#engine.release();
+    this.#engine.setVolume(volume / 100);
+    this.#currentTime = 0;
+    this.#duration = 0;
+
+    const added = this.playlist.add(tracks);
+    if (added > 0) {
+      log("INFO", "恢复播放列表", `${added} 首，音量 ${Math.round(this.#engine.volume * 100)}`);
+    }
+
+    if (currentIndex >= 0 && currentIndex < this.playlist.length) {
+      this.#loadIndex(currentIndex);
+      return;
+    }
+
+    this.#emitChange();
+  }
+
   /** 播放 / 暂停切换（对应空格键与菜单）。 */
   async toggle(): Promise<void> {
     if (this.#machine.status === "playing") {

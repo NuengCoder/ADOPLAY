@@ -32,6 +32,16 @@ export type MenuAction = "open" | "toggle" | "stop" | "next" | "prev" | "mute";
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
+/** 持久化的播放器状态：下次启动时恢复列表与音量。 */
+export interface SavedState {
+  /** 曲目文件路径，按列表顺序。 */
+  tracks: string[];
+  /** 当前选中的曲目索引，-1 表示没有选中。 */
+  currentIndex: number;
+  /** 音量百分比 0-100。 */
+  volume: number;
+}
+
 /** 预加载脚本暴露给渲染进程的桥接接口。 */
 export interface AdoplayApi {
   openFiles(): Promise<OpenResult>;
@@ -42,4 +52,6 @@ export interface AdoplayApi {
   /** 启动时通过命令行 / 「打开方式」传入的音频文件。 */
   onOpenRequested(callback: (result: OpenResult) => void): void;
   logPath(): Promise<string>;
+  loadState(): Promise<SavedState | null>;
+  saveState(state: SavedState): void;
 }

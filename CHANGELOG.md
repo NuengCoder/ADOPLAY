@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- 播放列表与音量持久化：退出时写入 `%APPDATA%/ADOPLAY/state.json`，下次启动恢复曲目、
+  当前曲目与音量（不自动播放）；损坏或失效的曲目路径会被跳过，写盘使用临时文件 + 重命名。
+- 系统媒体控制（Media Session API）：曲目信息、播放状态与播放位置同步到系统媒体面板，
+  并注册播放 / 暂停 / 停止 / 上一首 / 下一首 / 跳转动作。
+- 界面改为 Spotify 风格深色仪表盘：左侧导航 + 概览卡片 + 播放列表 + 底部播放条。
+- 应用图标：窗口、任务栏与打包 exe 使用 `assets/app.ico`（由 `assets/app.png` 转换）。
+- 端到端自检扩展到 42 项，加入关闭窗口后进程退出与全新配置目录校验。
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

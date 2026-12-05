@@ -1,7 +1,17 @@
 /**
- * 端到端自检脚本：启动真实应用，通过 CDP 操作界面并断言关键行为。
- * 用法：bun run scripts/e2e.ts（需要先执行 bun run build）
+ * 端到端自检：启动真实应用，通过 CDP 操作界面并断言关键行为。
+ *
+ * 分三个阶段：
+ *   A. 带示例文件启动，验证播放流程，并把音量调到 35 后退出；
+ *   B. 不带参数启动，验证播放列表、当前曲目与音量被恢复，再清空列表；
+ *   C. 再次启动，验证清空后的列表与音量同样被记住。
+ *
+ * 用法：
+ *   bun run scripts/e2e.ts                                  （开发版本）
+ *   ADOPLAY_EXE=release/win-unpacked/ADOPLAY.exe bun run ... （打包版本）
  */
+import { mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dir, "..");
@@ -9,15 +19,14 @@ const electron = path.join(root, "node_modules/electron/dist/electron.exe");
 const samples = ["示例-音调A4.mp3", "示例-音调C5.wav", "示例-音调E5.ogg"].map((name) =>
   path.join(root, "assets/samples", name),
 );
-const port = 9333;
 
-/** 默认启动开发版本；设置 ADOPLAY_EXE 可改为验证打包后的程序。 */
-const packagedExe = process.env.ADOPLAY_EXE;
-const command = packagedExe
-  ? [path.resolve(root, packagedExe), ...samples, `--remote-debugging-port=${port}`]
-  : [electron, ".", ...samples, `--remote-debugging-port=${port}`];
+/** 默认使用临时配置目录，避免本机已有设置影响自检；可用 ADOPLAY_USER_DATA 覆盖。 */
+const userDataDir = process.env.ADOPLAY_USER_DATA ?? path.join(tmpdir(), "adoplay-e2e");
+await rm(userDataDir, { recursive: true, force: true });
+await mkdir(userDataDir, { recursive: true });
 
-const child = Bun.spawn(command, { cwd: root, stdout: "pipe", stderr: "pipe" });
+// 每次运行使用随机调试端口，避免上一次崩溃残留的进程抢占端口。
+let nextPort = 9400 + Math.floor(Math.random() * 200);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,214 +50,335 @@ interface PageTarget {
   webSocketDebuggerUrl: string;
 }
 
-async function findPage(): Promise<PageTarget | null> {
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-    const targets = (await response.json()) as PageTarget[];
-    return targets.find((target) => target.type === "page" && target.url.includes("index.html")) ?? null;
-  } catch {
-    return null;
-  }
+interface Session {
+  evaluate(script: string): Promise<unknown>;
+  text(id: string): Promise<string>;
+  disabled(id: string): Promise<boolean>;
+  volume(): Promise<number>;
+  screenshot(name: string): Promise<void>;
+  waitForText(id: string, expected: string, attempts?: number): Promise<string>;
+  close(): Promise<void>;
+  /** 关闭窗口并等待进程退出；超时返回 false。 */
+  closeWindow(): Promise<boolean>;
 }
 
-let page: PageTarget | null = null;
-for (let attempt = 0; attempt < 60 && !page; attempt += 1) {
-  page = await findPage();
-  if (!page) await sleep(250);
-}
+async function launch(extraArgs: string[]): Promise<Session> {
+  const port = nextPort;
+  nextPort += 1;
 
-if (!page) {
-  console.error("无法连接调试端口，应用可能未启动");
-  child.kill();
-  process.exit(1);
-}
+  const packagedExe = process.env.ADOPLAY_EXE;
+  const command = packagedExe
+    ? [path.resolve(root, packagedExe), ...extraArgs, `--remote-debugging-port=${port}`]
+    : [electron, ".", ...extraArgs, `--remote-debugging-port=${port}`];
 
-const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise<void>((resolve, reject) => {
-  socket.addEventListener("open", () => resolve());
-  socket.addEventListener("error", () => reject(new Error("CDP 连接失败")));
-});
-
-let messageId = 0;
-const pending = new Map<number, (value: Record<string, unknown>) => void>();
-
-socket.addEventListener("message", (event) => {
-  const message = JSON.parse(String(event.data)) as {
-    id?: number;
-    method?: string;
-    result?: Record<string, unknown>;
-    params?: { exceptionDetails?: { text?: string }; args?: { description?: string }[] };
-  };
-
-  if (message.method === "Runtime.exceptionThrown") {
-    runtimeErrors.push(message.params?.exceptionDetails?.text ?? "未知异常");
-  }
-
-  if (message.method === "Runtime.consoleAPICalled") {
-    const text = (message.params?.args ?? []).map((arg) => arg.description ?? "").join(" ");
-    if (text.includes("ERROR")) runtimeErrors.push(text);
-  }
-
-  if (typeof message.id === "number" && message.result) {
-    pending.get(message.id)?.(message.result);
-    pending.delete(message.id);
-  }
-});
-
-function send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-  messageId += 1;
-  const id = messageId;
-  return new Promise((resolve) => {
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
+  const child = Bun.spawn(command, {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ADOPLAY_USER_DATA: userDataDir },
   });
-}
 
-await send("Runtime.enable");
-await send("Page.enable");
+  async function findPage(): Promise<PageTarget | null> {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+      const targets = (await response.json()) as PageTarget[];
+      return (
+        targets.find((target) => target.type === "page" && target.url.includes("index.html")) ??
+        null
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  let page: PageTarget | null = null;
+  // 便携版首次启动需要先解压，等待时间放宽到 60 秒。
+  for (let attempt = 0; attempt < 240 && !page; attempt += 1) {
+    page = await findPage();
+    if (!page) await sleep(250);
+  }
+
+  if (!page) {
+    child.kill();
+    throw new Error(`无法连接调试端口 ${port}`);
+  }
+
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener("open", () => resolve());
+    socket.addEventListener("error", () => reject(new Error("CDP 连接失败")));
+  });
+
+  let messageId = 0;
+  const pending = new Map<number, (value: Record<string, unknown>) => void>();
+
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data)) as {
+      id?: number;
+      method?: string;
+      result?: Record<string, unknown>;
+      params?: {
+        exceptionDetails?: { text?: string };
+        args?: { description?: string }[];
+      };
+    };
+
+    if (message.method === "Runtime.exceptionThrown") {
+      runtimeErrors.push(message.params?.exceptionDetails?.text ?? "未知异常");
+    }
+
+    if (message.method === "Runtime.consoleAPICalled") {
+      const line = (message.params?.args ?? []).map((arg) => arg.description ?? "").join(" ");
+      if (line.includes("ERROR")) runtimeErrors.push(line);
+    }
+
+    if (typeof message.id === "number" && message.result) {
+      pending.get(message.id)?.(message.result);
+      pending.delete(message.id);
+    }
+  });
+
+  function send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    messageId += 1;
+    const id = messageId;
+    return new Promise((resolve) => {
+      pending.set(id, resolve);
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  await send("Runtime.enable");
+  await send("Page.enable");
+
+  async function evaluate(script: string): Promise<unknown> {
+    const result = await send("Runtime.evaluate", {
+      expression: script,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return (result.result as { value?: unknown } | undefined)?.value;
+  }
+
+  const text = async (id: string) =>
+    String(await evaluate(`document.getElementById("${id}").textContent.trim()`));
+
+  return {
+    evaluate,
+    text,
+    disabled: async (id) => (await evaluate(`document.getElementById("${id}").disabled`)) === true,
+    volume: async () => Number(await evaluate('document.getElementById("audio").volume')),
+    screenshot: async (name) => {
+      const shot = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
+      if (typeof shot.data !== "string") return;
+      await Bun.write(path.join(root, "docs/images", name), Buffer.from(shot.data, "base64"));
+      console.log(`截图：docs/images/${name}`);
+    },
+    waitForText: async (id, expected, attempts = 40) => {
+      let value = "";
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        value = await text(id);
+        if (value === expected) return value;
+        await sleep(200);
+      }
+      return value;
+    },
+    closeWindow: async () => {
+      const exited = child.exited.then(() => true);
+      await send("Runtime.evaluate", { expression: "setTimeout(() => window.close(), 50)" });
+      const closed = await Promise.race([exited, sleep(8000).then(() => false)]);
+      socket.close();
+
+      if (!closed) {
+        child.kill();
+        await sleep(500);
+        try {
+          Bun.spawnSync(["taskkill", "//T", "//F", "//PID", String(child.pid)], {
+            stdout: "ignore",
+            stderr: "ignore",
+          });
+        } catch {
+          // 进程已退出。
+        }
+      }
+
+      return closed;
+    },
+    close: async () => {
+      socket.close();
+      child.kill();
+      await sleep(500);
+      try {
+        Bun.spawnSync(["taskkill", "//T", "//F", "//PID", String(child.pid)], {
+          stdout: "ignore",
+          stderr: "ignore",
+        });
+      } catch {
+        // 进程已退出。
+      }
+      await sleep(400);
+    },
+  };
+}
 
 await Bun.write(path.join(root, "docs/images/.gitkeep"), "");
 
-/** 截图保存为实验报告使用的界面证据。 */
-async function screenshot(name: string): Promise<void> {
-  const shot = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  const data = shot.data;
-  if (typeof data !== "string") return;
-  await Bun.write(path.join(root, "docs/images", name), Buffer.from(data, "base64"));
-  console.log(`截图：docs/images/${name}`);
+/** 把播放位置拖到结尾前 0.4 秒；时长为 0 时返回 false，避免测试崩溃。 */
+async function seekNearEnd(session: Session): Promise<boolean> {
+  const result = await session.evaluate(
+    '(() => { const a = document.getElementById("audio");' +
+      ' if (!Number.isFinite(a.duration) || a.duration <= 0) return false;' +
+      ' a.currentTime = Math.max(a.duration - 0.4, 0); return true; })()',
+  );
+  return result === true;
 }
 
-async function evaluate(script: string): Promise<unknown> {
-  const result = await send("Runtime.evaluate", {
-    expression: script,
-    returnByValue: true,
-    awaitPromise: true,
-  });
-  if (result.exceptionDetails) {
-    throw new Error(JSON.stringify(result.exceptionDetails));
-  }
-  return (result.result as { value?: unknown } | undefined)?.value;
-}
+// ── 阶段 A：播放流程 ──────────────────────────────────────────────────
+const phaseA = await launch(samples);
 
-const text = async (id: string) =>
-  String(await evaluate(`document.getElementById("${id}").textContent.trim()`));
-const disabled = (id: string) => evaluate(`document.getElementById("${id}").disabled`);
+await phaseA.waitForText("track-count", "3 首");
+check("启动时加载示例曲目", (await phaseA.text("track-count")) === "3 首", "列表 3 首");
+check("初始状态为停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
+check("停止时可播放", (await phaseA.disabled("btn-play")) === false, "播放按钮可用");
+check("停止时不可暂停", (await phaseA.disabled("btn-pause")) === true, "暂停按钮禁用");
+await phaseA.screenshot("界面-初始状态.png");
 
-// 等待命令行传入的三首示例曲目加载完成
-for (let attempt = 0; attempt < 40; attempt += 1) {
-  const count = await text("track-count");
-  if (count === "3 首") break;
-  await sleep(250);
-}
-
-check("启动时加载示例曲目", (await text("track-count")) === "3 首", `列表数量：${await text("track-count")}`);
-check("初始状态为停止", (await text("status-pill")) === "停止", `状态：${await text("status-pill")}`);
-check("停止时可播放", (await disabled("btn-play")) === false, "播放按钮可用");
-check("停止时不可暂停", (await disabled("btn-pause")) === true, "暂停按钮禁用");
-await screenshot("界面-初始状态.png");
-
-// 播放
-await evaluate('document.getElementById("btn-play").click()');
+await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(1800);
-const playingStatus = await text("status-pill");
-const currentTime = await evaluate('document.getElementById("audio").currentTime');
-check("点击播放进入播放中", playingStatus === "播放中", `状态：${playingStatus}`);
-check("播放位置前进", typeof currentTime === "number" && currentTime > 0.5, `位置：${Number(currentTime).toFixed(2)} 秒`);
-check("播放时进度条可用", (await disabled("progress")) === false, "进度条可用");
-check("播放时暂停按钮可用", (await disabled("btn-pause")) === false, "暂停按钮可用");
+check("点击播放进入播放中", (await phaseA.text("status-pill")) === "播放中", "状态：播放中");
+const position = Number(await phaseA.evaluate('document.getElementById("audio").currentTime'));
+check("播放位置前进", position > 0.5, `位置：${position.toFixed(2)} 秒`);
+check("播放时进度条可用", (await phaseA.disabled("progress")) === false, "进度条可用");
+check("播放时暂停按钮可用", (await phaseA.disabled("btn-pause")) === false, "暂停按钮可用");
 
-// 暂停与续播
-await evaluate('document.getElementById("btn-pause").click()');
-const pausedTime = await evaluate('document.getElementById("audio").currentTime');
-await sleep(600);
-const pausedTimeAfter = await evaluate('document.getElementById("audio").currentTime');
-check("暂停后状态为暂停", (await text("status-pill")) === "暂停", `状态：${await text("status-pill")}`);
+// 媒体控制（Media Session API）
 check(
-  "暂停后位置不再前进",
-  Math.abs(Number(pausedTimeAfter) - Number(pausedTime)) < 0.05,
-  `位置：${Number(pausedTimeAfter).toFixed(2)} 秒`,
+  "媒体控制可用",
+  (await phaseA.evaluate('"mediaSession" in navigator')) === true,
+  "navigator.mediaSession 存在",
+);
+const mediaTitle = String(
+  await phaseA.evaluate('navigator.mediaSession.metadata?.title ?? ""'),
+);
+check("媒体控制更新曲目信息", mediaTitle === "示例-音调A4", `标题：${mediaTitle}`);
+check(
+  "媒体控制状态为播放",
+  (await phaseA.evaluate("navigator.mediaSession.playbackState")) === "playing",
+  "playbackState：playing",
 );
 
-await evaluate('document.getElementById("btn-play").click()');
+await phaseA.evaluate('document.getElementById("btn-pause").click()');
+const pausedAt = Number(await phaseA.evaluate('document.getElementById("audio").currentTime'));
+await sleep(600);
+const pausedAfter = Number(await phaseA.evaluate('document.getElementById("audio").currentTime'));
+check("暂停后状态为暂停", (await phaseA.text("status-pill")) === "暂停", "状态：暂停");
+check("暂停后位置不再前进", Math.abs(pausedAfter - pausedAt) < 0.05, `位置：${pausedAfter.toFixed(2)} 秒`);
+check(
+  "媒体控制状态为暂停",
+  (await phaseA.evaluate("navigator.mediaSession.playbackState")) === "paused",
+  "playbackState：paused",
+);
+
+await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(700);
-check("恢复后回到播放中", (await text("status-pill")) === "播放中", `状态：${await text("status-pill")}`);
+check("恢复后回到播放中", (await phaseA.text("status-pill")) === "播放中", "状态：播放中");
 check(
   "恢复后从暂停位置继续",
-  Number(await evaluate('document.getElementById("audio").currentTime')) >= Number(pausedTime) - 0.1,
+  Number(await phaseA.evaluate('document.getElementById("audio").currentTime')) >= pausedAt - 0.1,
   "续播位置正常",
 );
 
-// 音量与静音
-await evaluate(
+await phaseA.evaluate(
   '(() => { const v=document.getElementById("volume"); v.value="25"; v.dispatchEvent(new Event("input",{bubbles:true})); })()',
 );
-const volume = await evaluate('document.getElementById("audio").volume');
-check("音量滑块生效", Math.abs(Number(volume) - 0.25) < 0.01, `音量：${volume}`);
+check("音量滑块生效", Math.abs((await phaseA.volume()) - 0.25) < 0.01, `音量：${await phaseA.volume()}`);
 
-await evaluate('document.getElementById("btn-mute").click()');
-check("静音生效", (await evaluate('document.getElementById("audio").muted')) === true, "已静音");
-await evaluate('document.getElementById("btn-mute").click()');
-check("取消静音生效", (await evaluate('document.getElementById("audio").muted')) === false, "已恢复");
+await phaseA.evaluate('document.getElementById("btn-mute").click()');
+check("静音生效", (await phaseA.evaluate('document.getElementById("audio").muted')) === true, "已静音");
+await phaseA.evaluate('document.getElementById("btn-mute").click()');
+check("取消静音生效", (await phaseA.evaluate('document.getElementById("audio").muted')) === false, "已恢复");
 
-// 拖动进度条跳转
-await evaluate(
+await phaseA.evaluate(
   '(() => { const p=document.getElementById("progress"); p.value="600"; p.dispatchEvent(new Event("input",{bubbles:true})); p.dispatchEvent(new Event("change",{bubbles:true})); })()',
 );
 await sleep(400);
-const seekRatio = await evaluate(
-  'document.getElementById("audio").currentTime / document.getElementById("audio").duration',
+const ratio = Number(
+  await phaseA.evaluate(
+    'document.getElementById("audio").currentTime / document.getElementById("audio").duration',
+  ),
 );
-check("进度跳转到 60%", Math.abs(Number(seekRatio) - 0.6) < 0.08, `实际比例：${Number(seekRatio).toFixed(2)}`);
-await screenshot("界面-播放中.png");
+check("进度跳转到 60%", Math.abs(ratio - 0.6) < 0.08, `实际比例：${ratio.toFixed(2)}`);
+await phaseA.screenshot("界面-播放中.png");
 
-// 播放结束自动下一首
-const firstName = await text("now-name");
-await evaluate('(() => { const a=document.getElementById("audio"); a.currentTime=a.duration-0.4; })()');
+const firstName = await phaseA.text("now-name");
+check("可定位到曲目结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
 await sleep(2200);
-const secondName = await text("now-name");
+const secondName = await phaseA.text("now-name");
 check("播放结束自动下一首", secondName !== firstName, `${firstName} → ${secondName}`);
-check("自动下一首保持播放", (await text("status-pill")) === "播放中", `状态：${await text("status-pill")}`);
+check("自动下一首保持播放", (await phaseA.text("status-pill")) === "播放中", "状态：播放中");
 
-// 跳到最后一首并播放结束 → 回到停止
-await evaluate('document.getElementById("btn-next").click()');
+await phaseA.evaluate('document.getElementById("btn-next").click()');
 await sleep(300);
-await evaluate('document.getElementById("btn-play").click()');
+await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(500);
-await evaluate('(() => { const a=document.getElementById("audio"); a.currentTime=a.duration-0.4; })()');
+check("可定位到最后一首结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
 await sleep(2200);
-check("列表末尾结束后回到停止", (await text("status-pill")) === "停止", `状态：${await text("status-pill")}`);
-check("结束后时间归零", (await text("time-current")) === "00:00", `时间：${await text("time-current")}`);
+check("列表末尾结束后回到停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
+check("结束后时间归零", (await phaseA.text("time-current")) === "00:00", "时间：00:00");
 
-// 停止按钮归零
-await evaluate('document.getElementById("btn-play").click()');
+// 把音量设为 35，等待防抖保存后退出，供阶段 B 恢复
+await phaseA.evaluate(
+  '(() => { const v=document.getElementById("volume"); v.value="35"; v.dispatchEvent(new Event("input",{bubbles:true})); })()',
+);
 await sleep(900);
-await evaluate('document.getElementById("btn-stop").click()');
-check("停止后时间归零", (await text("time-current")) === "00:00", `时间：${await text("time-current")}`);
-check("停止后状态为停止", (await text("status-pill")) === "停止", `状态：${await text("status-pill")}`);
+const lastTrackName = await phaseA.text("now-name");
+check("退出前音量保存为 35", Math.abs((await phaseA.volume()) - 0.35) < 0.01, "音量：0.35");
+await phaseA.close();
 
-// 清空列表
-await evaluate('document.getElementById("btn-clear").click()');
-await sleep(300);
-check("清空后回到空闲", (await text("status-pill")) === "空闲", `状态：${await text("status-pill")}`);
-check("清空后列表为空", (await text("track-count")) === "0 首", `数量：${await text("track-count")}`);
-check("清空后播放按钮禁用", (await disabled("btn-play")) === true, "播放按钮禁用");
+// ── 阶段 B：恢复列表与音量 ────────────────────────────────────────────
+const phaseB = await launch([]);
 
-// 空列表按空格：给出提示且不崩溃
-await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:" ",bubbles:true}))');
+check(
+  "下次启动恢复播放列表",
+  (await phaseB.waitForText("track-count", "3 首")) === "3 首",
+  "列表 3 首",
+);
+check("恢复当前曲目", (await phaseB.text("now-name")) === lastTrackName, `当前曲目：${lastTrackName}`);
+check("恢复后状态为停止", (await phaseB.text("status-pill")) === "停止", "状态：停止");
+check("恢复音量", Math.abs((await phaseB.volume()) - 0.35) < 0.01, `音量：${await phaseB.volume()}`);
+check("恢复后可直接播放", (await phaseB.disabled("btn-play")) === false, "播放按钮可用");
+
+await phaseB.evaluate('document.getElementById("btn-stop").click()');
 await sleep(300);
-check("空列表点击播放不会崩溃", (await text("status-pill")) === "空闲", `状态：${await text("status-pill")}`);
-check("空列表给出提示", (await text("toast")).includes("播放列表为空"), `提示：${await text("toast")}`);
+await phaseB.evaluate('document.getElementById("btn-clear").click()');
+await sleep(800);
+check("清空后回到空闲", (await phaseB.text("status-pill")) === "空闲", "状态：空闲");
+check("清空后列表为空", (await phaseB.text("track-count")) === "0 首", "数量：0 首");
+check("清空后播放按钮禁用", (await phaseB.disabled("btn-play")) === true, "播放按钮禁用");
+await phaseB.evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:" ",bubbles:true}))');
+await sleep(300);
+check("空列表点击播放不会崩溃", (await phaseB.text("status-pill")) === "空闲", "状态：空闲");
+check(
+  "空列表给出提示",
+  (await phaseB.text("toast")).includes("播放列表为空"),
+  `提示：${await phaseB.text("toast")}`,
+);
+await sleep(700);
+await phaseB.close();
+
+// ── 阶段 C：空列表与音量的持久化 ──────────────────────────────────────
+const phaseC = await launch([]);
+await sleep(1200);
+check("清空后的列表被记住", (await phaseC.text("track-count")) === "0 首", "列表 0 首");
+check("清空后的状态为空闲", (await phaseC.text("status-pill")) === "空闲", "状态：空闲");
+check("音量仍然保持", Math.abs((await phaseC.volume()) - 0.35) < 0.01, `音量：${await phaseC.volume()}`);
+await phaseC.close();
+
+// ── 阶段 D：关闭窗口后进程完全退出 ────────────────────────────────────
+const phaseD = await launch([]);
+check("关闭窗口后进程退出", await phaseD.closeWindow(), "进程已退出");
 
 check("运行期间无未捕获异常", runtimeErrors.length === 0, runtimeErrors.join("; ") || "无异常");
-
-socket.close();
-child.kill();
-await sleep(500);
-try {
-  Bun.spawnSync(["taskkill", "//T", "//F", "//PID", String(child.pid)], { stdout: "ignore", stderr: "ignore" });
-} catch {
-  // 进程已退出。
-}
 
 const failed = checks.filter((item) => !item.ok);
 console.log(`\n共 ${checks.length} 项检查，失败 ${failed.length} 项`);

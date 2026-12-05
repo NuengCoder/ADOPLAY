@@ -12,7 +12,7 @@
   </head>
   <body>
     <div class="app">
-      <header class="topbar">
+      <aside class="sidebar">
         <div class="brand">
           <span class="brand-mark">▶</span>
           <div>
@@ -21,64 +21,140 @@
           </div>
         </div>
 
-        <div class="now-bar">
-          <div class="now-info">
-            <span id="now-name" class="now-name">未选择曲目</span>
-            <span id="now-format" class="tag">—</span>
-          </div>
-          <span id="status-pill" class="pill" data-status="idle">空闲</span>
-        </div>
-      </header>
+        <nav class="nav" aria-label="主导航">
+          <p class="nav-label">播放器</p>
+          <span class="nav-item is-active" aria-current="page">
+            <span class="nav-icon">▦</span>仪表盘
+          </span>
+          <span class="nav-item"><span class="nav-icon">♪</span>本地曲库</span>
+          <span class="nav-item"><span class="nav-icon">☰</span>播放列表</span>
+        </nav>
 
-      <main class="workspace">
-        <section class="panel" aria-labelledby="playlist-title">
-          <div class="panel-head">
-            <h2 id="playlist-title">
-              播放列表
-              <span id="track-count" class="count">0 首</span>
-            </h2>
-            <button id="btn-clear" class="btn ghost" type="button" disabled>清空列表</button>
-          </div>
-
-          <ul id="playlist" class="playlist" aria-label="播放列表"></ul>
-          <p id="empty-hint" class="empty">
-            播放列表为空<br />
-            <span>点击「打开文件」，或把音频文件拖进窗口</span>
-          </p>
-        </section>
-      </main>
-
-      <footer class="controlbar">
-        <div class="progress-row">
-          <span id="time-current" class="time">00:00</span>
-          <input
-            id="progress"
-            class="range"
-            type="range"
-            min="0"
-            max="1000"
-            step="1"
-            value="0"
-            aria-label="播放进度"
-            disabled
-          />
-          <span id="time-total" class="time">00:00</span>
+        <div class="shortcuts-card">
+          <p class="shortcuts-title">快捷键</p>
+          <ul>
+            <li><span>播放 / 暂停</span><kbd>空格</kbd></li>
+            <li><span>打开文件</span><kbd>Ctrl+O</kbd></li>
+            <li><span>静音</span><kbd>M</kbd></li>
+            <li><span>上一首 / 下一首</span><kbd>Ctrl+← →</kbd></li>
+          </ul>
         </div>
 
-        <div class="buttons-row">
-          <div class="transport">
-            <button id="btn-open" class="btn primary" type="button" title="打开文件 (Ctrl+O)">
-              打开文件
-            </button>
-            <button id="btn-prev" class="btn" type="button" title="上一首 (Ctrl+←)" disabled>
-              上一首
-            </button>
-            <button id="btn-play" class="btn" type="button" title="播放 (空格)" disabled>播放</button>
-            <button id="btn-pause" class="btn" type="button" title="暂停 (空格)" disabled>暂停</button>
-            <button id="btn-stop" class="btn" type="button" title="停止" disabled>停止</button>
-            <button id="btn-next" class="btn" type="button" title="下一首 (Ctrl+→)" disabled>
-              下一首
-            </button>
+        <p class="sidebar-note">媒体键已通过 Media Session 接入系统</p>
+      </aside>
+
+      <div class="frame">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">概览</p>
+            <h2>仪表盘</h2>
+          </div>
+
+          <div class="now-bar">
+            <div class="now-info">
+              <span id="now-name" class="now-name">未选择曲目</span>
+              <span id="now-format" class="tag">—</span>
+            </div>
+            <span id="status-pill" class="pill" data-status="idle">空闲</span>
+          </div>
+        </header>
+
+        <main class="content">
+          <section class="hero" aria-label="开始播放">
+            <div class="hero-text">
+              <p class="eyebrow">欢迎回来</p>
+              <h3>打开一首歌，开始今天的聆听</h3>
+              <p class="hero-desc">
+                支持 MP3 / WAV / OGG / FLAC / M4A · 也可以把文件直接拖进窗口
+              </p>
+            </div>
+            <div class="hero-actions">
+              <button id="btn-open" class="btn pill primary" type="button" title="打开文件 (Ctrl+O)">
+                打开文件
+              </button>
+              <span class="hero-hint">上次的列表与音量会自动恢复</span>
+            </div>
+          </section>
+
+          <section class="cards" aria-label="概览数据">
+            <article class="card">
+              <span class="card-icon">🎵</span>
+              <div>
+                <p class="card-label">曲库</p>
+                <p id="track-count" class="card-value">0 首</p>
+              </div>
+            </article>
+            <article class="card">
+              <span class="card-icon">🎧</span>
+              <div>
+                <p class="card-label">当前曲目</p>
+                <span id="card-now" class="card-value card-value-text">未选择</span>
+              </div>
+            </article>
+            <article class="card">
+              <span class="card-icon">🔊</span>
+              <div>
+                <p class="card-label">音量</p>
+                <p id="card-volume" class="card-value">80</p>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" aria-labelledby="playlist-title">
+            <div class="panel-head">
+              <h2 id="playlist-title">播放列表</h2>
+              <button id="btn-clear" class="btn ghost" type="button" disabled>清空列表</button>
+            </div>
+
+            <ul id="playlist" class="playlist" aria-label="播放列表"></ul>
+            <p id="empty-hint" class="empty">
+              还没有曲目<br />
+              <span>点击「打开文件」，或把音频文件拖进窗口</span>
+            </p>
+          </section>
+        </main>
+
+        <footer class="playerbar">
+          <div class="now-playing">
+            <div class="cover">♪</div>
+            <div class="now-text">
+              <span id="now-title" class="now-title">未选择曲目</span>
+              <span id="now-sub" class="now-sub">打开文件后开始播放</span>
+            </div>
+          </div>
+
+          <div class="player-center">
+            <div class="transport">
+              <button id="btn-prev" class="btn icon" type="button" title="上一首 (Ctrl+←)" disabled>
+                ⏮
+              </button>
+              <button id="btn-play" class="btn play" type="button" title="播放 (空格)" disabled>
+                ▶
+              </button>
+              <button id="btn-pause" class="btn icon" type="button" title="暂停 (空格)" disabled>
+                ⏸
+              </button>
+              <button id="btn-stop" class="btn icon" type="button" title="停止" disabled>⏹</button>
+              <button id="btn-next" class="btn icon" type="button" title="下一首 (Ctrl+→)" disabled>
+                ⏭
+              </button>
+            </div>
+
+            <div class="progress-row">
+              <span id="time-current" class="time">00:00</span>
+              <input
+                id="progress"
+                class="range"
+                type="range"
+                min="0"
+                max="1000"
+                step="1"
+                value="0"
+                aria-label="播放进度"
+                disabled
+              />
+              <span id="time-total" class="time">00:00</span>
+            </div>
           </div>
 
           <div class="volume">
@@ -97,12 +173,8 @@
             />
             <span id="volume-value" class="time">80</span>
           </div>
-        </div>
-
-        <p class="shortcuts">
-          快捷键：空格 播放/暂停 · Ctrl+O 打开文件 · M 静音 · Ctrl+← / Ctrl+→ 上一首 / 下一首
-        </p>
-      </footer>
+        </footer>
+      </div>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

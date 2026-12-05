@@ -3,7 +3,7 @@
  * 渲染进程不直接接触 Node 或 Electron API。
  */
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { AdoplayApi, LogLevel, MenuAction, OpenResult } from "../shared/types";
+import type { AdoplayApi, LogLevel, MenuAction, OpenResult, SavedState } from "../shared/types";
 
 const api: AdoplayApi = {
   openFiles: () => ipcRenderer.invoke("dialog:open"),
@@ -18,6 +18,8 @@ const api: AdoplayApi = {
     ipcRenderer.on("files:open", (_event, result: OpenResult) => callback(result));
   },
   logPath: () => ipcRenderer.invoke("log:path"),
+  loadState: () => ipcRenderer.invoke("state:load"),
+  saveState: (state: SavedState) => ipcRenderer.send("state:save", state),
 };
 
 contextBridge.exposeInMainWorld("adoplay", api);

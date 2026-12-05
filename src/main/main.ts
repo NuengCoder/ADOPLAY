@@ -3,16 +3,66 @@
  * 只负责「外壳」相关的工作，播放逻辑全部在渲染进程的 MVC 中完成。
  */
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
-import { appendFile, mkdir, stat } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { LogLevel, MenuAction, OpenResult, RejectedFile, Track } from "../shared/types";
+import type {
+  LogLevel,
+  MenuAction,
+  OpenResult,
+  RejectedFile,
+  SavedState,
+  Track,
+} from "../shared/types";
 
 /** 支持的音频扩展名。 */
 const SUPPORTED = new Set([".mp3", ".wav", ".ogg", ".flac", ".m4a"]);
 
+// 便携版与自动化测试可通过 ADOPLAY_USER_DATA 使用独立的配置目录。
+const userDataOverride = process.env.ADOPLAY_USER_DATA;
+if (userDataOverride) app.setPath("userData", path.resolve(userDataOverride));
+
 let mainWindow: BrowserWindow | null = null;
 let logFile = "";
+let stateFile = "";
+
+/** 校验从磁盘读到的状态，避免损坏或恶意内容影响启动。 */
+function sanitizeState(value: unknown): SavedState | null {
+  if (!value || typeof value !== "object") return null;
+
+  const raw = value as Record<string, unknown>;
+  if (!Array.isArray(raw.tracks)) return null;
+
+  const tracks = raw.tracks
+    .filter((item): item is string => typeof item === "string" && item.length > 0)
+    .slice(0, 500);
+
+  const volume =
+    typeof raw.volume === "number" && Number.isFinite(raw.volume)
+      ? Math.min(Math.max(Math.round(raw.volume), 0), 100)
+      : 80;
+
+  const currentIndex =
+    typeof raw.currentIndex === "number" && Number.isInteger(raw.currentIndex)
+      ? Math.min(Math.max(raw.currentIndex, -1), tracks.length - 1)
+      : -1;
+
+  return { tracks, currentIndex, volume };
+}
+
+/** 原子写入状态文件（先写临时文件再重命名），避免中断时留下半个文件。 */
+async function saveState(value: SavedState): Promise<void> {
+  const state = sanitizeState(value);
+  if (!state || !stateFile) return;
+
+  const temp = `${stateFile}.tmp`;
+  try {
+    await writeFile(temp, JSON.stringify(state, null, 2), "utf8");
+    await rename(temp, stateFile);
+  } catch (error) {
+    await writeLog("WARN", "保存播放列表失败", String(error));
+  }
+}
 
 /** 把时间格式化为「2026-12-01 15:30:12」。 */
 function timestamp(date = new Date()): string {
@@ -152,13 +202,21 @@ function fromAppRoot(...segments: string[]): string {
   return path.join(app.getAppPath(), ...segments);
 }
 
+/** 窗口 / 任务栏图标：开发时取 assets，打包后取 extraResources 复制到 resources/app.ico。 */
+function resolveIconPath(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, "app.ico")
+    : fromAppRoot("assets/app.ico");
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1080,
     height: 720,
     minWidth: 840,
     minHeight: 560,
-    backgroundColor: "#171a21",
+    backgroundColor: "#000000",
+    icon: resolveIconPath(),
     title: "ADOPLAY 桌面音频播放器",
     show: false,
     webPreferences: {
@@ -208,7 +266,7 @@ function registerIpc(): void {
   ipcMain.handle("files:describe", async (_event, paths: string[]): Promise<OpenResult> => {
     if (!Array.isArray(paths)) return { tracks: [], rejected: [] };
     const result = await describePaths(paths);
-    await writeLog("INFO", "拖入文件", `接受 ${result.tracks.length} 个 / 拒绝 ${result.rejected.length} 个`);
+    await writeLog("INFO", "校验音频文件", `接受 ${result.tracks.length} 个 / 拒绝 ${result.rejected.length} 个`);
     return result;
   });
 
@@ -217,10 +275,24 @@ function registerIpc(): void {
   });
 
   ipcMain.handle("log:path", () => logFile);
+
+  ipcMain.handle("state:load", async (): Promise<SavedState | null> => {
+    try {
+      const raw = await readFile(stateFile, "utf8");
+      return sanitizeState(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.on("state:save", (_event, state: SavedState) => {
+    void saveState(state);
+  });
 }
 
 app.whenReady().then(async () => {
   logFile = path.join(app.getPath("userData"), "adoplay.log");
+  stateFile = path.join(app.getPath("userData"), "state.json");
   try {
     await mkdir(path.dirname(logFile), { recursive: true });
   } catch {

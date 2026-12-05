@@ -29,6 +29,10 @@ export class PlayerView {
   readonly #statusPill = byId<HTMLSpanElement>("status-pill");
   readonly #nowName = byId<HTMLSpanElement>("now-name");
   readonly #nowFormat = byId<HTMLSpanElement>("now-format");
+  readonly #nowTitle = byId<HTMLSpanElement>("now-title");
+  readonly #nowSub = byId<HTMLSpanElement>("now-sub");
+  readonly #cardNow = byId<HTMLSpanElement>("card-now");
+  readonly #cardVolume = byId<HTMLParagraphElement>("card-volume");
 
   readonly #btnPlay = byId<HTMLButtonElement>("btn-play");
   readonly #btnPause = byId<HTMLButtonElement>("btn-pause");
@@ -99,6 +103,7 @@ export class PlayerView {
 
     this.volume.value = String(snapshot.volume);
     this.#volumeValue.textContent = String(snapshot.volume);
+    this.#cardVolume.textContent = String(snapshot.volume);
     this.#btnMute.textContent = snapshot.muted || snapshot.volume === 0 ? "🔇" : "🔊";
     this.#btnMute.setAttribute("aria-label", snapshot.muted ? "取消静音" : "静音");
 
@@ -125,9 +130,18 @@ export class PlayerView {
     this.#statusPill.dataset.status = snapshot.status;
 
     const current = snapshot.current;
-    this.#nowName.textContent = current?.name ?? "未选择曲目";
+    const name = current?.name ?? "未选择曲目";
+    this.#nowName.textContent = name;
     this.#nowName.title = current?.path ?? "";
     this.#nowFormat.textContent = current?.format ?? "—";
+
+    this.#nowTitle.textContent = name;
+    this.#nowTitle.title = current?.path ?? "";
+    this.#nowSub.textContent = current
+      ? `${current.format} · ${STATUS_TEXT[snapshot.status]} · ${snapshot.currentIndex + 1}/${snapshot.tracks.length}`
+      : "打开文件后开始播放";
+    this.#cardNow.textContent = name;
+    this.#cardNow.title = current?.path ?? "";
   }
 
   /** 只在列表内容或当前曲目变化时重建 DOM，避免滚动位置被重置。 */

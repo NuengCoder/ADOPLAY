@@ -23,15 +23,16 @@
 
 | 进程 | 职责 | 文件 |
 | --- | --- | --- |
-| 主进程 | 窗口、原生菜单、文件对话框、日志文件写入 | `src/main/main.ts` |
+| 主进程 | 窗口、原生菜单、文件对话框、日志与状态文件读写 | `src/main/main.ts` |
 | 预加载 | `contextBridge` 暴露 `openFiles` / `describePaths` / `log` / 菜单回调等最小接口 | `src/main/preload.ts` |
 | 渲染进程 | 全部播放逻辑与中文界面（MVC） | `src/renderer/**` |
 
 安全设置：`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`，
 渲染进程拿不到 Node 与 Electron 对象，只能调用预加载暴露的 API。
 
-主进程 → 渲染进程的方向只通过 `menu:action` 事件（`open` / `toggle` / `stop` / `next` / `prev` / `mute`），
-这样菜单项与界面按钮走同一套模型方法，不会出现两套逻辑。
+主进程 → 渲染进程的方向通过 `menu:action`（`open` / `toggle` / `stop` / `next` / `prev` / `mute`）
+与 `files:open`（启动参数中的音频）两个事件，这样菜单项、命令行与界面按钮走同一套模型方法，
+不会出现两套逻辑。
 
 ## 3. MVC 分层
 
@@ -77,7 +78,30 @@
 - 播放引擎：把媒体错误码翻译为中文（解码失败、格式不支持、网络错误等），模型切到停止状态并发出 `error`。
 - 日志格式固定为 `时间 级别 事件 详情`，控制台与 `%APPDATA%/ADOPLAY/adoplay.log` 双写。
 
-## 6. 构建
+## 6. 状态持久化
+
+- 位置：`%APPDATA%/ADOPLAY/state.json`，由主进程读写。
+- 内容：`{ tracks: string[], currentIndex: number, volume: number }`，只保存路径，不保存音频内容。
+- 写入：控制器监听模型 `change`，400ms 防抖后发送 `state:save`；主进程先写 `state.json.tmp`
+  再 `rename`，避免中断时留下半个文件；关闭窗口时立即再保存一次。
+- 读取：主进程校验 JSON 结构与字段类型（最多 500 首、音量 0–100、索引范围），
+  损坏时返回 `null`，按全新启动处理；不会因为状态文件损坏而无法启动。
+- 恢复：控制器请求主进程重新校验每个路径（存在、扩展名受支持、非空），再交给 `model.restore()`；
+  当前曲目按路径重新定位，找不到则保持未选中；失效文件记 `WARN` 日志后跳过。
+- 恢复后状态为「停止」，不自动播放。
+
+## 7. 系统媒体控制
+
+`src/renderer/mediaSession.ts` 把播放器接到 Media Session API：
+
+| 方向 | 内容 |
+| --- | --- |
+| 播放器 → 系统 | 曲目标题 / 专辑、`playbackState`、`setPositionState`（时长、位置、倍速） |
+| 系统 → 播放器 | `play`、`pause`、`stop`、`nexttrack`、`previoustrack`、`seekto` |
+
+环境不支持 `mediaSession` 时只写一条日志并跳过；单个动作不被支持时单独忽略，不影响其他动作。
+
+## 8. 构建
 
 `scripts/build.ts` 用 Bun 一次完成三件事：
 
