@@ -107,15 +107,74 @@
 
 环境不支持 `mediaSession` 时只写一条日志并跳过；单个动作不被支持时单独忽略，不影响其他动作。
 
-## 8. 在线下载
+## 8. 导航页面
 
-- 入口：菜单「从网址下载音频」(Ctrl+D) 或欢迎卡片的「下载音频」按钮，打开页内弹窗输入链接。
-- 主进程 `downloadAudio()`：校验 http(s) → `fetch` 流式写入「下载/ADOPLAY」（可用 `ADOPLAY_DOWNLOAD_DIR` 覆盖）→
-  根据扩展名或 `Content-Type` 确定格式 → 同名文件自动改名为「名字 (1)」。
-- 限制：只接受直接音频链接，不解析网页；单文件最大 200MB；下载中断会删除半个文件。
-- 进度：主进程通过 `download:progress` 事件推送百分比，完成后把曲目交给与其它入口相同的 `addTracks`。
+左侧导航是四个真实页面（`.view[data-view]` + `hidden` 切换）：仪表盘、本地曲库、播放列表、在线下载。
+视图层 `setView()` 负责切换可见页面、更新导航高亮与顶部标题；控制器只把点击事件交给视图。
+本地曲库与播放列表共用同一份模型数据，分别渲染到 `#library-list` 与 `#playlist-view`，
+列表项**单击即播放**，点击当前曲目切换播放 / 暂停。
 
-## 9. 构建
+## 9. 在线搜索与下载
+
+- 入口：左侧导航「在线下载」或菜单「在线搜索下载…」(Ctrl+D)。
+- 搜索来源：YouTube 解析搜索结果页的 `ytInitialData`（流式读取，找到 JSON 即停止）；
+  Bilibili / SoundCloud 交给 yt-dlp 的 `bilisearch` / `scsearch`，页面下拉框切换来源。
+- 试听：`online:preview` 解析音频流后，在 `127.0.0.1` 上启动本地代理，把带 Range 的请求转发给上游；
+  页面只拿到 `http://127.0.0.1:<port>/s/<token>`，不直接暴露第三方地址，拖动进度也不受影响。
+  HLS（m3u8）流由 ffmpeg 实时转成 MP3 后推给页面。
+- 下载：`online:download` 流式写入「下载/ADOPLAY」，连接中断时用 Range 续传；
+  下载后校验文件头，拒绝 HTML / JSON 错误页；HLS 流交给 ffmpeg 转 MP3。
+  需要 MP3 但本机没有 ffmpeg 时会自动下载 ffmpeg，失败才保留 m4a / webm。
+- 解析兜底：YouTube 直连（youtubei ANDROID_VR）失败时，依次尝试 yt-dlp、Piped、Invidious；
+  其他来源直接交给 yt-dlp。全部失败会给出中文提示。
+- 直接链接下载：页面内「直接链接下载…」保留原来的 http(s) 音频直链下载。
+- 限制：单文件最大 200MB；下载中断会删除半个文件；需要联网。
+
+## 10. 内置工具与账号
+
+### 工具（`src/main/tools.ts`）
+
+查找顺序：安装包 `resources/bin` → 用户目录 `%APPDATA%/ADOPLAY/bin` → 系统 PATH。
+`tools:status` 返回来源与版本；`tools:install` 流式下载并校验长度，通过 `tools:progress`
+推送百分比。`ntc ran tools` 会把 yt-dlp 放进 `assets/bin`，打包时随 `extraResources` 进入
+`resources/bin`；ffmpeg 体积大，只在用户点击「下载 ffmpeg」时安装。
+
+### 账号（`src/main/auth.ts`）
+
+- 邮箱账号保存在 `accounts.json`，密码用 scrypt + 随机盐哈希，登录会话保存在 `session.json`。
+- Google 登录使用 PKCE + `127.0.0.1` 回环回调；GitHub 登录使用设备码流程。
+- 两者都需要开发者自己的 OAuth Client ID，通过 `ADOPLAY_GOOGLE_CLIENT_ID` /
+  `ADOPLAY_GITHUB_CLIENT_ID` 配置；未配置时按钮禁用，邮箱注册不受影响。
+- 渲染进程只拿到公开用户信息（id / email / name / provider / createdAt），不接触哈希与盐。
+
+## 11. 识曲、设置与 i18n
+
+### 识曲
+
+- 渲染进程用 `getUserMedia` 录 6 秒，`MediaRecorder` 得到 webm/opus，`decodeAudioData`
+  解码后用 `OfflineAudioContext` 重采样为 16kHz 单声道，再转成 Int16 PCM。
+- 主进程 `recognize:audio` 校验大小后交给 `recognizePcm`，用 `shazam-api` 在本地生成指纹
+  并请求 Shazam；结果包含封面、歌曲、歌手、专辑、年份、流派、Shazam 链接与外部服务链接。
+- 麦克风权限在 `session.setPermissionRequestHandler` 中只放行 `media`。
+
+### 设置
+
+- `settings.ts` 读写 `%APPDATA%/ADOPLAY/settings.json`：语言、默认在线来源、Google / GitHub 凭据。
+- `env.ts` 读取 `.env`：开发时读项目根目录；打包时 `build.ts` 复制到 `dist/.env`，
+  随 asar 发布，终端用户不需要输入凭据。
+- 首次运行读取安装包写入的 `install-language.txt` 作为默认语言；之后以设置页为准。
+- OAuth 优先使用 `.env` / 环境变量，最后回退到 `settings.json`；Google 桌面客户端需要
+  Client ID + Client Secret。
+- 安装包提供 简体中文 / English / ລາວ / Tiếng Việt / ไทย，`[Code]` 把 `{language}` 写入 `install-language.txt`。
+
+### i18n
+
+- `i18n.ts` 以中文原文为 key，提供 en / lo / vi / th 词典；静态文本遍历文本节点翻译，动态文本用 `t()`。
+- 主进程返回的中文错误 / 状态由 `translateMessage` 按前缀规则翻译；未命中的上游错误保留原文。
+- 外部请求统一走 `http.ts` 的 `appFetch`（Electron `net.fetch`），自动使用系统代理、PAC 与系统证书。
+- 语言切换立即应用到界面，保存后重建原生菜单。
+
+## 12. 构建
 
 `scripts/build.ts` 用 Bun 一次完成三件事：
 

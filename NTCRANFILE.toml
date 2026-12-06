@@ -15,8 +15,8 @@ RELEASE = "release"
 
 # 默认任务：构建到 dist/
 [targets.standalone]
-deps = []
-cmd = "bun run build"
+deps = ["start"]
+cmd = "ntc say nice!"
 
 # 安装依赖
 [targets.install]
@@ -48,6 +48,11 @@ cmd = "bun run scripts/e2e.ts"
 deps = []
 cmd = "bun run scripts/make-samples.ts"
 
+# 下载内置工具到 assets/bin（yt-dlp；追加 --ffmpeg 可一并下载 ffmpeg）
+[targets.tools]
+deps = []
+cmd = "bun run scripts/fetch-tools.ts"
+
 # 构建后启动应用
 [targets.start]
 deps = ["build"]
@@ -63,7 +68,12 @@ cmd = "bunx electron-builder --win --x64"
 deps = ["build"]
 cmd = "bunx electron-builder --win --dir"
 
+# 发布：目录打包 + Inno Setup 安装包（release/ADOPLAY-<版本>-setup.exe）
+[targets.release]
+deps = ["build"]
+cmd = "bun run scripts/release.ts"
+
 # 清理构建产物
 [targets.clean]
 deps = []
-cmd = "ntc rmd $(DIST) , $(RELEASE)"
+cmd = "ntc rmd $(DIST) , $(RELEASE) ; ntc rmd .release*"

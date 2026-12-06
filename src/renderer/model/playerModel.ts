@@ -46,7 +46,8 @@ export class PlayerModel {
   #positions = new Map<string, number>();
   /** 加载曲目后待应用的位置，等元数据就绪再定位。 */
   #pendingSeek = 0;
-  #repeatMode: RepeatMode = "off";
+  /** 默认普通模式：播完当前曲目就停，不会自动切歌。 */
+  #repeatMode: RepeatMode = "normal";
 
   constructor(audio: HTMLAudioElement) {
     this.#engine = new AudioEngine(audio, {
@@ -208,7 +209,7 @@ export class PlayerModel {
     this.#emitChange();
   }
 
-  /** 选中并播放指定索引的曲目（双击列表项）。 */
+  /** 选中并播放指定索引的曲目（单击列表项）。 */
   async playAt(index: number): Promise<void> {
     const track = this.playlist.select(index);
     if (!track) return;
@@ -286,12 +287,11 @@ export class PlayerModel {
     log("INFO", "进度跳转", `${formatTime(this.#currentTime)} / ${formatTime(this.#duration)}`);
   }
 
-  /** 循环模式按「顺序 → 单曲循环 → 列表循环」循环切换。 */
+  /** 播放模式按「普通模式 → 单曲循环 → 列表循环」循环切换。 */
   cycleRepeat(): void {
-    const next: Record<RepeatMode, RepeatMode> = { off: "one", one: "all", all: "off" };
+    const next: Record<RepeatMode, RepeatMode> = { normal: "one", one: "all", all: "normal" };
     this.#repeatMode = next[this.#repeatMode];
-    const labels: Record<RepeatMode, string> = { off: "顺序播放", one: "单曲循环", all: "列表循环" };
-    log("INFO", "循环模式", labels[this.#repeatMode]);
+    log("INFO", "播放模式", REPEAT_LABELS[this.#repeatMode]);
     this.#emitChange();
   }
 
@@ -359,7 +359,6 @@ export class PlayerModel {
   }
 
   #handleEnded(): void {
-    const hasNext = this.playlist.hasNext();
     // 播放完毕的曲目下次从开头开始。
     const endedPath = this.playlist.current?.path;
     if (endedPath) this.#positions.delete(endedPath);
@@ -376,34 +375,30 @@ export class PlayerModel {
       return;
     }
 
-    this.#machine.transition("ended", { hasNext: hasNext || this.#repeatMode === "all" });
-
-    if (hasNext) {
-      this.playlist.selectNext();
-      const track = this.playlist.current;
-      if (!track) return;
-      this.#loadAudio(track);
-      log("INFO", "自动下一首", track.name);
-      void this.#engine.play().catch(() => this.#handleError("播放下一首失败"));
-      this.#emitChange();
-      return;
-    }
-
-    // 列表循环：到末尾后回到第一首。
+    // 列表循环：自动下一首，到末尾回到第一首。
     if (this.#repeatMode === "all" && this.playlist.length > 0) {
-      this.playlist.select(0);
+      const hasNext = this.playlist.hasNext();
+      this.#machine.transition("ended", { hasNext: true });
+
+      if (hasNext) this.playlist.selectNext();
+      else this.playlist.select(0);
+
       const track = this.playlist.current;
       if (!track) return;
+      // 循环切歌时从开头播放，不带上次记住的位置。
+      this.#positions.delete(track.path);
       this.#loadAudio(track);
-      log("INFO", "列表循环", `回到第一首：${track.name}`);
+      log("INFO", hasNext ? "自动下一首" : "列表循环", track.name);
       void this.#engine.play().catch(() => this.#handleError("播放下一首失败"));
       this.#emitChange();
       return;
     }
 
+    // 普通模式（默认）：播完就停，停留在当前曲目，再次播放从头开始。
+    this.#machine.transition("ended", { hasNext: false });
     this.#engine.stop();
     this.#currentTime = 0;
-    log("INFO", "播放结束", "列表末尾，回到停止状态");
+    log("INFO", "播放结束", "普通模式：停留在当前曲目，不自动切歌");
     this.#emitChange();
   }
 
@@ -425,6 +420,13 @@ export class PlayerModel {
     for (const listener of this.#listeners.time) listener({ currentTime, duration });
   }
 }
+
+/** 播放模式的中文名称，视图与控制器共用。 */
+export const REPEAT_LABELS: Record<RepeatMode, string> = {
+  normal: "普通模式",
+  one: "单曲循环",
+  all: "列表循环",
+};
 
 /** 秒数 → mm:ss。 */
 export function formatTime(seconds: number): string {

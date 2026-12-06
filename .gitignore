@@ -16,11 +16,19 @@ target/
 dist/
 build/
 release/
+.release*/
 node_modules/
 .venv/
 __pycache__/
 *.pyc
 *.class
 
+# Bundled tools (downloaded by ntc ran tools)
+assets/bin/*.exe
+assets/bin/*.part
+
 # ntc
 .ntc/
+
+# WorkBuddy local project data
+.workbuddy-ai/

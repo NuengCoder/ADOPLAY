@@ -12,6 +12,28 @@ const api: AdoplayApi = {
   onDownloadProgress: (callback: (percent: number) => void) => {
     ipcRenderer.on("download:progress", (_event, percent: number) => callback(percent));
   },
+  searchOnline: (query, provider) => ipcRenderer.invoke("online:search", query, provider),
+  previewOnline: (track) => ipcRenderer.invoke("online:preview", track),
+  downloadOnline: (track, title) => ipcRenderer.invoke("online:download", track, title),
+  toolsStatus: () => ipcRenderer.invoke("tools:status"),
+  installTool: (tool) => ipcRenderer.invoke("tools:install", tool),
+  onToolProgress: (callback) => {
+    ipcRenderer.on("tools:progress", (_event, progress) => callback(progress));
+  },
+  authCurrent: () => ipcRenderer.invoke("auth:current"),
+  authSignUp: (email, password, name) => ipcRenderer.invoke("auth:signup", email, password, name),
+  authSignIn: (email, password) => ipcRenderer.invoke("auth:signin", email, password),
+  authSignOut: () => ipcRenderer.invoke("auth:signout"),
+  authProviders: () => ipcRenderer.invoke("auth:providers"),
+  authOAuth: (provider) => ipcRenderer.invoke("auth:oauth", provider),
+  onDeviceCode: (callback) => {
+    ipcRenderer.on("auth:device-code", (_event, info) => callback(info));
+  },
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  saveSettings: (patch) => ipcRenderer.invoke("settings:save", patch),
+  openExternal: (url) => ipcRenderer.invoke("app:openExternal", url),
+  openConfigDir: () => ipcRenderer.invoke("app:openConfigDir"),
+  recognizeAudio: (pcm) => ipcRenderer.invoke("recognize:audio", pcm),
   describePaths: (paths) => ipcRenderer.invoke("files:describe", paths),
   pathForFile: (file) => webUtils.getPathForFile(file),
   log: (level: LogLevel, event: string, detail: string) =>

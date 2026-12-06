@@ -3,6 +3,7 @@
  * 用法：bun run build
  */
 import { cp, mkdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dir, "..");
@@ -40,5 +41,13 @@ await build("src/renderer/main.ts", "renderer", "browser", "iife", "renderer.js"
 
 await cp(path.join(root, "src/renderer/index.html"), path.join(dist, "renderer/index.html"));
 await cp(path.join(root, "src/renderer/styles.css"), path.join(dist, "renderer/styles.css"));
+
+// 把开发者的 OAuth 配置带进安装包；终端用户不需要输入 Client ID / Secret。
+if (existsSync(path.join(root, ".env"))) {
+  await cp(path.join(root, ".env"), path.join(dist, ".env"));
+  console.log("已打包 .env（OAuth 凭据）");
+} else {
+  console.warn("未找到 .env：打包后的第三方登录将不可用");
+}
 
 console.log("构建完成 → dist/");

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; media-src 'self' file:; style-src 'self'; script-src 'self'"
+      content="default-src 'self'; media-src 'self' file: http://127.0.0.1:*; img-src 'self' https: data:; style-src 'self'; script-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ADOPLAY 桌面音频播放器</title>
@@ -23,11 +23,24 @@
 
         <nav class="nav" aria-label="主导航">
           <p class="nav-label">播放器</p>
-          <span class="nav-item is-active" aria-current="page">
+          <button class="nav-item is-active" type="button" data-view="dashboard" aria-current="page">
             <span class="nav-icon">▦</span>仪表盘
-          </span>
-          <span class="nav-item"><span class="nav-icon">♪</span>本地曲库</span>
-          <span class="nav-item"><span class="nav-icon">☰</span>播放列表</span>
+          </button>
+          <button class="nav-item" type="button" data-view="library">
+            <span class="nav-icon">♪</span>本地曲库
+          </button>
+          <button class="nav-item" type="button" data-view="playlist">
+            <span class="nav-icon">☰</span>播放列表
+          </button>
+          <button class="nav-item" type="button" data-view="online">
+            <span class="nav-icon">⇩</span>在线下载
+          </button>
+          <button class="nav-item" type="button" data-view="recognize">
+            <span class="nav-icon">◎</span>识曲
+          </button>
+          <button class="nav-item" type="button" data-view="settings">
+            <span class="nav-icon">⚙</span>设置
+          </button>
         </nav>
 
         <div class="shortcuts-card">
@@ -36,10 +49,29 @@
             <li><span>播放 / 暂停</span><kbd>空格</kbd></li>
             <li><span>打开文件</span><kbd>Ctrl+O</kbd></li>
             <li><span>打开文件夹</span><kbd>Ctrl+Shift+O</kbd></li>
-            <li><span>下载音频</span><kbd>Ctrl+D</kbd></li>
+            <li><span>在线下载</span><kbd>Ctrl+D</kbd></li>
             <li><span>静音</span><kbd>M</kbd></li>
             <li><span>上一首 / 下一首</span><kbd>Ctrl+← →</kbd></li>
           </ul>
+        </div>
+
+        <div class="account-card">
+          <button id="btn-auth" class="account-guest" type="button">
+            <span class="account-avatar">?</span>
+            <span class="account-text">
+              <strong>登录 / 注册</strong>
+              <small>使用邮箱或第三方账号</small>
+            </span>
+          </button>
+
+          <div id="account-user" class="account-user" hidden>
+            <span id="account-avatar" class="account-avatar">A</span>
+            <span class="account-text">
+              <strong id="account-name">—</strong>
+              <small id="account-provider">—</small>
+            </span>
+            <button id="btn-logout" class="btn ghost account-logout" type="button">退出</button>
+          </div>
         </div>
 
         <p class="sidebar-note">媒体键已通过 Media Session 接入系统</p>
@@ -48,8 +80,8 @@
       <div class="frame">
         <header class="topbar">
           <div>
-            <p class="eyebrow">概览</p>
-            <h2>仪表盘</h2>
+            <p id="view-eyebrow" class="eyebrow">概览</p>
+            <h2 id="view-title">仪表盘</h2>
           </div>
 
           <div class="now-bar">
@@ -62,60 +94,259 @@
         </header>
 
         <main class="content">
-          <section class="hero" aria-label="开始播放">
-            <div class="hero-text">
-              <p class="eyebrow">欢迎回来</p>
-              <h3>打开一首歌，开始今天的聆听</h3>
-              <p class="hero-desc">
-                支持 MP3 / WAV / OGG / FLAC / M4A · 也可以把文件或文件夹直接拖进窗口
+          <!-- ── 仪表盘 ───────────────────────────────────── -->
+          <section id="view-dashboard" class="view" data-view="dashboard" aria-label="仪表盘">
+            <section class="hero" aria-label="开始播放">
+              <div class="hero-text">
+                <p class="eyebrow">欢迎回来</p>
+                <h3>打开一首歌，开始今天的聆听</h3>
+                <p class="hero-desc">
+                  支持 MP3 / WAV / OGG / FLAC / M4A / WEBM · 也可以把文件或文件夹直接拖进窗口
+                </p>
+              </div>
+              <div class="hero-actions">
+                <button id="btn-open" class="btn pill primary" type="button" title="打开文件 (Ctrl+O)">
+                  打开文件
+                </button>
+                <button id="btn-online" class="btn pill secondary" type="button" title="在线搜索并下载音乐">
+                  在线搜索
+                </button>
+                <span class="hero-hint">单击列表里的曲目即可播放</span>
+              </div>
+            </section>
+
+            <section class="cards" aria-label="概览数据">
+              <article class="card">
+                <span class="card-icon">🎵</span>
+                <div>
+                  <p class="card-label">曲库</p>
+                  <p id="track-count" class="card-value">0 首</p>
+                </div>
+              </article>
+              <article class="card">
+                <span class="card-icon">🎧</span>
+                <div>
+                  <p class="card-label">当前曲目</p>
+                  <span id="card-now" class="card-value card-value-text">未选择</span>
+                </div>
+              </article>
+              <article class="card">
+                <span class="card-icon">🔊</span>
+                <div>
+                  <p class="card-label">音量</p>
+                  <p id="card-volume" class="card-value">80</p>
+                </div>
+              </article>
+            </section>
+
+            <section class="panel" aria-labelledby="playlist-title">
+              <div class="panel-head">
+                <h2 id="playlist-title">播放列表</h2>
+                <button id="btn-clear" class="btn ghost" type="button" disabled>清空列表</button>
+              </div>
+
+              <ul id="playlist" class="playlist" aria-label="播放列表"></ul>
+              <p id="empty-hint" class="empty">
+                <span class="empty-title">还没有曲目</span>
+                <span class="empty-hint">点击「打开文件」，或把音频文件 / 文件夹拖进窗口</span>
+              </p>
+            </section>
+          </section>
+
+          <!-- ── 本地曲库 ─────────────────────────────────── -->
+          <section id="view-library" class="view" data-view="library" aria-label="本地曲库" hidden>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>本地曲库</h2>
+                <div class="panel-tools">
+                  <input
+                    id="library-filter"
+                    class="filter-input"
+                    type="search"
+                    placeholder="搜索曲目…"
+                    spellcheck="false"
+                  />
+                  <span id="library-count" class="panel-count">0 首</span>
+                  <button id="btn-library-open" class="btn ghost" type="button">打开文件</button>
+                  <button id="btn-library-folder" class="btn ghost" type="button">打开文件夹</button>
+                </div>
+              </div>
+
+              <ul id="library-list" class="playlist" aria-label="本地曲库列表"></ul>
+              <p id="library-empty" class="empty">
+                <span class="empty-title">曲库为空</span>
+                <span class="empty-hint">打开文件或文件夹，把音频加进来</span>
               </p>
             </div>
-            <div class="hero-actions">
-              <button id="btn-open" class="btn pill primary" type="button" title="打开文件 (Ctrl+O)">
-                打开文件
-              </button>
-              <button id="btn-download" class="btn pill secondary" type="button" title="从网址下载音频 (Ctrl+D)">
-                下载音频
-              </button>
-              <span class="hero-hint">上次的列表、音量与位置会自动恢复</span>
+          </section>
+
+          <!-- ── 播放列表 ─────────────────────────────────── -->
+          <section id="view-playlist" class="view" data-view="playlist" aria-label="播放列表" hidden>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>播放列表</h2>
+                <div class="panel-tools">
+                  <span id="playlist-view-count" class="panel-count">0 首</span>
+                  <button id="btn-playlist-clear" class="btn ghost" type="button" disabled>
+                    清空列表
+                  </button>
+                </div>
+              </div>
+
+              <ul id="playlist-view" class="playlist" aria-label="完整播放列表"></ul>
+              <p id="playlist-view-empty" class="empty">
+                <span class="empty-title">播放列表为空</span>
+                <span class="empty-hint">从本地曲库或在线下载里添加曲目</span>
+              </p>
             </div>
           </section>
 
-          <section class="cards" aria-label="概览数据">
-            <article class="card">
-              <span class="card-icon">🎵</span>
+          <!-- ── 在线下载 ─────────────────────────────────── -->
+          <section id="view-online" class="view" data-view="online" aria-label="在线下载" hidden>
+            <div class="online-hero">
               <div>
-                <p class="card-label">曲库</p>
-                <p id="track-count" class="card-value">0 首</p>
+                <p class="eyebrow">在线音乐</p>
+                <h3>搜索并下载网络音频</h3>
+                <p class="hero-desc">
+                  搜索 YouTube 上的音乐或视频，先试听、再下载。下载后默认转换为 MP3，需要联网。
+                </p>
               </div>
-            </article>
-            <article class="card">
-              <span class="card-icon">🎧</span>
-              <div>
-                <p class="card-label">当前曲目</p>
-                <span id="card-now" class="card-value card-value-text">未选择</span>
-              </div>
-            </article>
-            <article class="card">
-              <span class="card-icon">🔊</span>
-              <div>
-                <p class="card-label">音量</p>
-                <p id="card-volume" class="card-value">80</p>
-              </div>
-            </article>
-          </section>
 
-          <section class="panel" aria-labelledby="playlist-title">
-            <div class="panel-head">
-              <h2 id="playlist-title">播放列表</h2>
-              <button id="btn-clear" class="btn ghost" type="button" disabled>清空列表</button>
+              <form id="online-form" class="online-form">
+                <select id="online-provider" class="online-select" aria-label="搜索来源">
+                  <option value="youtube">YouTube</option>
+                  <option value="bilibili">Bilibili</option>
+                  <option value="soundcloud">SoundCloud</option>
+                </select>
+                <input
+                  id="online-query"
+                  class="online-input"
+                  type="search"
+                  placeholder="搜索歌曲、歌手或视频…"
+                  spellcheck="false"
+                />
+                <button id="btn-online-search" class="btn pill primary" type="submit">搜索</button>
+              </form>
+
+              <div class="tools-row">
+                <span class="tool-chip">
+                  <span id="tool-ytdlp" class="tag">yt-dlp：检测中…</span>
+                  <button id="btn-install-ytdlp" class="btn ghost tool-btn" type="button">
+                    安装
+                  </button>
+                </span>
+                <span class="tool-chip">
+                  <span id="tool-ffmpeg" class="tag">ffmpeg：检测中…</span>
+                  <button id="btn-install-ffmpeg" class="btn ghost tool-btn" type="button">
+                    下载
+                  </button>
+                </span>
+                <button id="btn-download" class="btn ghost" type="button">
+                  直接链接下载…
+                </button>
+              </div>
+              <p id="tool-progress" class="tool-progress" hidden></p>
             </div>
 
-            <ul id="playlist" class="playlist" aria-label="播放列表"></ul>
-            <p id="empty-hint" class="empty">
-              还没有曲目<br />
-              <span>点击「打开文件」，或把音频文件 / 文件夹拖进窗口</span>
+            <p id="online-status" class="online-status">输入关键词开始搜索。</p>
+
+            <ul id="online-results" class="online-results" aria-label="在线搜索结果"></ul>
+            <p id="online-empty" class="empty">
+              <span class="empty-title">还没有搜索结果</span>
+              <span class="empty-hint">试试搜索一首歌的名字</span>
             </p>
+          </section>
+
+          <!-- ── 识曲 ─────────────────────────────────────── -->
+          <section id="view-recognize" class="view" data-view="recognize" aria-label="识曲" hidden>
+            <div class="panel recognize-panel">
+              <div class="recognize-hero">
+                <button id="btn-recognize" class="recognize-button" type="button" aria-label="开始识别">
+                  ◎
+                </button>
+                <h3 id="recognize-title">点击开始识别</h3>
+                <p id="recognize-hint" class="hero-desc">播放音乐，让 ADOPLAY 听 6 秒</p>
+                <p id="recognize-status" class="modal-status"></p>
+              </div>
+
+              <div id="recognize-result" class="recognize-result" hidden>
+                <img id="recognize-cover" class="recognize-cover" alt="" />
+                <div class="recognize-info">
+                  <strong id="recognize-song">—</strong>
+                  <span id="recognize-artist">—</span>
+                  <span id="recognize-meta" class="recognize-meta"></span>
+                  <div class="recognize-actions">
+                    <button id="btn-recognize-youtube" class="btn ghost" type="button">YouTube</button>
+                    <button id="btn-recognize-soundcloud" class="btn ghost" type="button">
+                      SoundCloud
+                    </button>
+                    <button id="btn-recognize-open" class="btn ghost" type="button">Shazam</button>
+                  </div>
+                  <div id="recognize-providers" class="recognize-actions"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ── 设置 ─────────────────────────────────────── -->
+          <section id="view-settings" class="view" data-view="settings" aria-label="设置" hidden>
+            <div class="panel settings-panel">
+              <label class="setting-row">
+                <span class="setting-label">语言</span>
+                <select id="setting-language" class="online-select">
+                  <option value="zh">中文</option>
+                  <option value="en">English</option>
+                  <option value="lo">ລາວ</option>
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="th">ไทย</option>
+                </select>
+              </label>
+
+              <label class="setting-row">
+                <span class="setting-label">默认在线来源</span>
+                <select id="setting-provider" class="online-select">
+                  <option value="youtube">YouTube</option>
+                  <option value="bilibili">Bilibili</option>
+                  <option value="soundcloud">SoundCloud</option>
+                </select>
+              </label>
+
+              <div class="settings-actions">
+                <button id="btn-settings-save" class="btn pill primary" type="button">
+                  保存设置
+                </button>
+                <button id="btn-open-config" class="btn ghost" type="button">打开配置目录</button>
+              </div>
+              <p id="settings-status" class="modal-status"></p>
+
+              <div class="settings-contact">
+                <p class="settings-contact-title">联系开发者</p>
+                <div class="contact-links">
+                  <button id="btn-contact-discord" class="btn contact-btn" type="button">
+                    <span class="contact-icon discord-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" focusable="false">
+                        <path
+                          fill="currentColor"
+                          d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.8a.07.07 0 0 0-.08.03c-.21.38-.45.88-.62 1.27a18.3 18.3 0 0 0-5.4 0 12.6 12.6 0 0 0-.63-1.27.08.08 0 0 0-.08-.03 19.74 19.74 0 0 0-4.92 1.57.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.05 19.9 19.9 0 0 0 6.03 3.05.08.08 0 0 0 .08-.03c.47-.64.89-1.32 1.25-2.03a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.91-.91.08.08 0 0 1-.01-.13c.13-.1.26-.2.38-.3a.07.07 0 0 1 .08-.01c4.01 1.83 8.35 1.83 12.31 0a.07.07 0 0 1 .08.01c.12.1.25.2.38.3a.08.08 0 0 1-.01.13 12.3 12.3 0 0 1-1.91.91.08.08 0 0 0-.04.11c.36.71.78 1.39 1.25 2.03a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6.04-3.05.08.08 0 0 0 .03-.05c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.15-1.08-2.15-2.41 0-1.33.95-2.41 2.15-2.41 1.21 0 2.17 1.09 2.15 2.41 0 1.33-.95 2.41-2.15 2.41zm7.96 0c-1.18 0-2.15-1.08-2.15-2.41 0-1.33.95-2.41 2.15-2.41 1.21 0 2.17 1.09 2.15 2.41 0 1.33-.94 2.41-2.15 2.41z"
+                        />
+                      </svg>
+                    </span>
+                    <span>Discord</span>
+                  </button>
+                  <button id="btn-contact-github" class="btn contact-btn" type="button">
+                    <span class="contact-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" focusable="false">
+                        <path
+                          fill="currentColor"
+                          d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"
+                        />
+                      </svg>
+                    </span>
+                    <span>GitHub</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </section>
         </main>
 
@@ -163,17 +394,17 @@
           </div>
 
           <div class="volume">
-                          <button
-                id="btn-repeat"
-                class="btn icon repeat"
-                type="button"
-                title="循环模式：顺序播放（点击切换）"
-                aria-label="循环模式"
-                data-mode="off"
-              >
-                ➡
-              </button>
-              <button id="btn-mute" class="btn icon" type="button" title="静音 (M)" aria-label="静音">
+            <button
+              id="btn-repeat"
+              class="btn icon repeat"
+              type="button"
+              title="播放模式：普通模式（点击切换）"
+              aria-label="播放模式"
+              data-mode="normal"
+            >
+              ➡
+            </button>
+            <button id="btn-mute" class="btn icon" type="button" title="静音 (M)" aria-label="静音">
               🔊
             </button>
             <input
@@ -189,6 +420,88 @@
             <span id="volume-value" class="time">80</span>
           </div>
         </footer>
+      </div>
+    </div>
+
+    <div id="auth-modal" class="modal" hidden>
+      <div class="modal-card auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <p class="eyebrow">ADOPLAY 账号</p>
+        <h3 id="auth-title">登录</h3>
+
+        <div class="auth-tabs">
+          <button id="auth-tab-signin" class="auth-tab is-active" type="button">登录</button>
+          <button id="auth-tab-signup" class="auth-tab" type="button">注册</button>
+        </div>
+
+        <input
+          id="auth-name"
+          class="modal-input auth-input"
+          type="text"
+          placeholder="昵称（注册时填写）"
+          autocomplete="nickname"
+          hidden
+        />
+        <input
+          id="auth-email"
+          class="modal-input auth-input"
+          type="email"
+          placeholder="邮箱"
+          autocomplete="email"
+          spellcheck="false"
+        />
+        <input
+          id="auth-password"
+          class="modal-input auth-input"
+          type="password"
+          placeholder="密码（至少 6 位）"
+          autocomplete="current-password"
+        />
+        <p id="auth-status" class="modal-status"></p>
+
+        <div class="modal-actions">
+          <button id="auth-cancel" class="btn ghost" type="button">取消</button>
+          <button id="auth-submit" class="btn pill primary" type="button">登录</button>
+        </div>
+
+        <div class="auth-divider"><span>或</span></div>
+
+        <button id="auth-google" class="btn auth-oauth" type="button">
+          <span class="auth-oauth-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" focusable="false">
+              <path
+                fill="#EA4335"
+                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+              />
+              <path
+                fill="#4285F4"
+                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+              />
+              <path
+                fill="#34A853"
+                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+              />
+            </svg>
+          </span>
+          <span>使用 Google 登录</span>
+        </button>
+        <button id="auth-github" class="btn auth-oauth" type="button">
+          <span class="auth-oauth-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path
+                fill="currentColor"
+                d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"
+              />
+            </svg>
+          </span>
+          <span>使用 GitHub 登录</span>
+        </button>
+        <p id="auth-hint" class="auth-hint">
+          Google / GitHub 登录需要配置 OAuth Client ID；邮箱注册可直接使用。
+        </p>
       </div>
     </div>
 
@@ -217,6 +530,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="drop-overlay" class="drop-overlay"><div>松开鼠标，添加音频文件或文件夹</div></div>
     <audio id="audio"></audio>
+    <audio id="online-preview" preload="none"></audio>
 
     <script src="renderer.js"></script>
   </body>

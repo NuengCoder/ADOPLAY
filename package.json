@@ -13,7 +13,8 @@
     "test": "bun test",
     "start": "bun run build && electron .",
     "pack": "bun run build && electron-builder --win --dir",
-    "dist": "bun run build && electron-builder --win --x64"
+    "dist": "bun run build && electron-builder --win --x64",
+    "release": "bun run scripts/release.ts"
   },
   "build": {
     "appId": "com.adoplay.player",
@@ -34,6 +35,10 @@
       {
         "from": "assets/app.ico",
         "to": "app.ico"
+      },
+      {
+        "from": "assets/bin",
+        "to": "bin"
       }
     ],
     "win": {
@@ -56,5 +61,8 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "shazam-api": "^0.3.0"
   }
 }

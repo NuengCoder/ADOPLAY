@@ -21,15 +21,45 @@ const samples = ["示例-音调A4.mp3", "示例-音调C5.wav", "示例-音调E5.
 );
 
 /** 默认使用临时配置目录，避免本机已有设置影响自检；可用 ADOPLAY_USER_DATA 覆盖。 */
-const userDataDir = process.env.ADOPLAY_USER_DATA ?? path.join(tmpdir(), "adoplay-e2e");
-const downloadDir = path.join(tmpdir(), "adoplay-e2e-downloads");
-await rm(userDataDir, { recursive: true, force: true });
+const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+const userDataDir = process.env.ADOPLAY_USER_DATA ?? path.join(tmpdir(), `adoplay-e2e-${runId}`);
+const downloadDir = path.join(tmpdir(), `adoplay-e2e-downloads-${runId}`);
+try {
+  await rm(userDataDir, { recursive: true, force: true });
+} catch {
+  // 上一次的测试进程可能仍占用旧目录；每次使用新目录即可。
+}
 await mkdir(userDataDir, { recursive: true });
 
 // 每次运行使用随机调试端口，避免上一次崩溃残留的进程抢占端口。
 let nextPort = 9400 + Math.floor(Math.random() * 200);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 结束一个进程及其子进程（Windows 下必须用 /T，参数不能写成 //T）。 */
+function killProcessTree(pid: number): void {
+  try {
+    Bun.spawnSync(["taskkill", "/T", "/F", "/PID", String(pid)], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  } catch {
+    // 进程已退出。
+  }
+}
+
+/** 打包版 / 便携版的子进程可能比启动器活得久，按镜像名兜底清理。 */
+function killPackagedApp(): void {
+  if (!process.env.ADOPLAY_EXE) return;
+  try {
+    Bun.spawnSync(["taskkill", "/F", "/IM", "ADOPLAY.exe"], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  } catch {
+    // 没有残留进程。
+  }
+}
 
 interface Check {
   name: string;
@@ -57,6 +87,8 @@ interface Session {
   disabled(id: string): Promise<boolean>;
   volume(): Promise<number>;
   screenshot(name: string): Promise<void>;
+  setViewport(width: number, height: number): Promise<void>;
+  clearViewport(): Promise<void>;
   waitForText(id: string, expected: string, attempts?: number): Promise<string>;
   close(): Promise<void>;
   /** 关闭窗口并等待进程退出；超时返回 false。 */
@@ -76,7 +108,15 @@ async function launch(extraArgs: string[]): Promise<Session> {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, ADOPLAY_USER_DATA: userDataDir, ADOPLAY_DOWNLOAD_DIR: downloadDir },
+    env: {
+      ...process.env,
+      ADOPLAY_USER_DATA: userDataDir,
+      ADOPLAY_DOWNLOAD_DIR: downloadDir,
+      // 自检不依赖本机配置的 OAuth 凭据，保证「未配置」分支稳定。
+      ADOPLAY_GOOGLE_CLIENT_ID: "",
+      ADOPLAY_GOOGLE_CLIENT_SECRET: "",
+      ADOPLAY_GITHUB_CLIENT_ID: "",
+    },
   });
 
   async function findPage(): Promise<PageTarget | null> {
@@ -175,6 +215,17 @@ async function launch(extraArgs: string[]): Promise<Session> {
       await Bun.write(path.join(root, "docs/images", name), Buffer.from(shot.data, "base64"));
       console.log(`截图：docs/images/${name}`);
     },
+    setViewport: async (width, height) => {
+      await send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+    },
+    clearViewport: async () => {
+      await send("Emulation.clearDeviceMetricsOverride");
+    },
     waitForText: async (id, expected, attempts = 40) => {
       let value = "";
       for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -191,32 +242,20 @@ async function launch(extraArgs: string[]): Promise<Session> {
       socket.close();
 
       if (!closed) {
+        killProcessTree(child.pid);
         child.kill();
         await sleep(500);
-        try {
-          Bun.spawnSync(["taskkill", "//T", "//F", "//PID", String(child.pid)], {
-            stdout: "ignore",
-            stderr: "ignore",
-          });
-        } catch {
-          // 进程已退出。
-        }
       }
 
+      killPackagedApp();
       return closed;
     },
     close: async () => {
       socket.close();
+      killProcessTree(child.pid);
       child.kill();
       await sleep(500);
-      try {
-        Bun.spawnSync(["taskkill", "//T", "//F", "//PID", String(child.pid)], {
-          stdout: "ignore",
-          stderr: "ignore",
-        });
-      } catch {
-        // 进程已退出。
-      }
+      killPackagedApp();
       await sleep(400);
     },
   };
@@ -243,6 +282,263 @@ check("初始状态为停止", (await phaseA.text("status-pill")) === "停止", 
 check("停止时可播放", (await phaseA.disabled("btn-play")) === false, "播放按钮可用");
 check("停止时不可暂停", (await phaseA.disabled("btn-pause")) === true, "暂停按钮禁用");
 await phaseA.screenshot("界面-初始状态.png");
+
+// 左侧导航：四个页面都能点击切换
+await phaseA.evaluate(`document.querySelector('.nav-item[data-view="library"]').click()`);
+check(
+  "导航切换到本地曲库",
+  (await phaseA.evaluate('document.getElementById("view-library").hidden')) === false,
+  "本地曲库可见",
+);
+await phaseA.evaluate(
+  `(() => { const i=document.getElementById("library-filter"); i.value="C5"; i.dispatchEvent(new Event("input",{bubbles:true})); })()`,
+);
+check(
+  "本地曲库关键词过滤",
+  (await phaseA.text("library-count")) === "1 首",
+  `过滤后：${await phaseA.text("library-count")}`,
+);
+await phaseA.evaluate(
+  `(() => { const i=document.getElementById("library-filter"); i.value=""; i.dispatchEvent(new Event("input",{bubbles:true})); })()`,
+);
+await phaseA.evaluate(`document.querySelector('.nav-item[data-view="playlist"]').click()`);
+check(
+  "导航切换到播放列表",
+  (await phaseA.evaluate('document.getElementById("view-playlist").hidden')) === false,
+  "播放列表可见",
+);
+await phaseA.evaluate(`document.querySelector('.nav-item[data-view="online"]').click()`);
+check(
+  "导航切换到在线下载",
+  (await phaseA.evaluate('document.getElementById("view-online").hidden')) === false,
+  "在线下载可见",
+);
+await phaseA.evaluate('document.getElementById("btn-online-search").click()');
+check(
+  "空关键词给出提示",
+  (await phaseA.text("online-status")).includes("请先输入关键词"),
+  `提示：${await phaseA.text("online-status")}`,
+);
+check(
+  "在线来源可选",
+  (await phaseA.evaluate('document.getElementById("online-provider").options.length')) === 3,
+  "YouTube / Bilibili / SoundCloud",
+);
+let toolText = await phaseA.text("tool-ytdlp");
+for (let attempt = 0; attempt < 25 && toolText.includes("检测中"); attempt += 1) {
+  await sleep(200);
+  toolText = await phaseA.text("tool-ytdlp");
+}
+check(
+  "显示内置工具状态",
+  toolText.includes("yt-dlp") && !toolText.includes("检测中"),
+  `工具状态：${toolText}`,
+);
+
+// 账号：注册 → 退出 → 登录
+await phaseA.evaluate('document.getElementById("btn-auth").click()');
+check(
+  "打开登录弹窗",
+  (await phaseA.evaluate('document.getElementById("auth-modal").hidden')) === false,
+  "弹窗显示",
+);
+await phaseA.screenshot("登录弹窗.png");
+check(
+  "第三方登录按钮可点击",
+  (await phaseA.evaluate('document.getElementById("auth-google").disabled')) === false,
+  "Google 按钮可点击",
+);
+check(
+  "登录按钮带品牌图标",
+  (await phaseA.evaluate(
+    'document.querySelectorAll("#auth-google svg, #auth-github svg").length',
+  )) === 2,
+  "Google / GitHub 图标",
+);
+await phaseA.evaluate('document.getElementById("auth-google").click()');
+await sleep(400);
+check(
+  "未配置 OAuth 时给出提示",
+  (await phaseA.text("auth-status")).includes("未配置"),
+  `提示：${await phaseA.text("auth-status")}`,
+);
+await phaseA.evaluate('document.getElementById("auth-tab-signup").click()');
+check("切换到注册", (await phaseA.text("auth-title")) === "注册", "标题：注册");
+await phaseA.evaluate(
+  `(() => {
+    document.getElementById("auth-name").value = "E2E 用户";
+    document.getElementById("auth-email").value = "e2e@adoplay.test";
+    document.getElementById("auth-password").value = "secret123";
+  })()`,
+);
+await phaseA.evaluate('document.getElementById("auth-submit").click()');
+await sleep(700);
+check(
+  "邮箱注册成功",
+  (await phaseA.text("account-name")) === "E2E 用户",
+  `账号：${await phaseA.text("account-name")}`,
+);
+check(
+  "注册后弹窗关闭",
+  (await phaseA.evaluate('document.getElementById("auth-modal").hidden')) === true,
+  "弹窗已关闭",
+);
+await phaseA.evaluate('document.getElementById("btn-logout").click()');
+await sleep(300);
+check(
+  "退出登录",
+  (await phaseA.evaluate('document.getElementById("btn-auth").hidden')) === false,
+  "回到未登录状态",
+);
+check(
+  "退出后隐藏账号卡片",
+  (await phaseA.evaluate(
+    'getComputedStyle(document.getElementById("account-user")).display',
+  )) === "none",
+  "账号卡片已隐藏",
+);
+await phaseA.evaluate('document.getElementById("btn-auth").click()');
+await phaseA.evaluate(
+  `(() => {
+    document.getElementById("auth-email").value = "e2e@adoplay.test";
+    document.getElementById("auth-password").value = "secret123";
+  })()`,
+);
+await phaseA.evaluate('document.getElementById("auth-submit").click()');
+await sleep(700);
+check(
+  "邮箱登录成功",
+  (await phaseA.text("account-name")) === "E2E 用户",
+  `账号：${await phaseA.text("account-name")}`,
+);
+check(
+  "登录后隐藏登录按钮",
+  (await phaseA.evaluate('getComputedStyle(document.getElementById("btn-auth")).display')) ===
+    "none",
+  "登录按钮已隐藏",
+);
+await phaseA.evaluate('document.getElementById("btn-logout").click()');
+await sleep(300);
+
+// 设置与 i18n
+await phaseA.evaluate('document.querySelector(\'.nav-item[data-view="settings"]\').click()');
+check(
+  "设置页可见",
+  (await phaseA.evaluate('document.getElementById("view-settings").hidden')) === false,
+  "设置页显示",
+);
+check(
+  "联系开发者入口",
+  (await phaseA.evaluate(
+    '!!document.getElementById("btn-contact-discord") && !!document.getElementById("btn-contact-github")',
+  )) === true,
+  "Discord / GitHub",
+);
+await phaseA.evaluate(
+  `(() => { const s = document.getElementById("setting-language"); s.value = "en"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+);
+await sleep(250);
+check(
+  "切换到英文",
+  (await phaseA.text("view-title")) === "Settings",
+  `标题：${await phaseA.text("view-title")}`,
+);
+await phaseA.screenshot("界面-英文.png");
+check(
+  "导航同步英文",
+  String(
+    await phaseA.evaluate(
+      'document.querySelector(\'.nav-item[data-view="dashboard"]\').textContent',
+    ),
+  ).includes("Dashboard"),
+  "Dashboard",
+);
+await phaseA.evaluate(
+  `(() => { const s = document.getElementById("setting-language"); s.value = "lo"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+);
+await sleep(250);
+check(
+  "切换到老挝语",
+  (await phaseA.text("view-title")) === "ການຕັ້ງຄ່າ",
+  `标题：${await phaseA.text("view-title")}`,
+);
+await phaseA.screenshot("界面-老挝语.png");
+await phaseA.evaluate(
+  `(() => { const s = document.getElementById("setting-language"); s.value = "vi"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+);
+await sleep(250);
+check(
+  "切换到越南语",
+  (await phaseA.text("view-title")) === "Cài đặt",
+  `标题：${await phaseA.text("view-title")}`,
+);
+await phaseA.screenshot("界面-越南语.png");
+await phaseA.evaluate(
+  `(() => { const s = document.getElementById("setting-language"); s.value = "th"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+);
+await sleep(250);
+check(
+  "切换到泰语",
+  (await phaseA.text("view-title")) === "การตั้งค่า",
+  `标题：${await phaseA.text("view-title")}`,
+);
+await phaseA.screenshot("界面-泰语.png");
+await phaseA.evaluate(
+  `(() => { const s = document.getElementById("setting-language"); s.value = "zh"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+);
+await sleep(250);
+check(
+  "切回中文",
+  (await phaseA.text("view-title")) === "设置",
+  `标题：${await phaseA.text("view-title")}`,
+);
+await phaseA.evaluate('document.getElementById("btn-settings-save").click()');
+await sleep(500);
+check(
+  "保存设置",
+  (await phaseA.text("settings-status")).includes("设置已保存"),
+  `状态：${await phaseA.text("settings-status")}`,
+);
+
+await phaseA.setViewport(1000, 600);
+await sleep(300);
+await phaseA.screenshot("界面-窄窗口.png");
+check(
+  "窄窗口无横向溢出",
+  (await phaseA.evaluate("document.documentElement.scrollWidth > window.innerWidth")) === false,
+  `scrollWidth=${await phaseA.evaluate("document.documentElement.scrollWidth")}`,
+);
+await phaseA.evaluate('document.querySelector(".sidebar").scrollTop = 9999');
+await sleep(200);
+await phaseA.screenshot("界面-窄窗口-账号.png");
+check(
+  "账号卡片无横向溢出",
+  (await phaseA.evaluate(
+    '(() => { const el = document.querySelector(".account-user, .account-guest"); return el ? el.scrollWidth > el.clientWidth + 1 : false; })()',
+  )) === false,
+  "account card",
+);
+await phaseA.clearViewport();
+
+// 识曲页面
+await phaseA.evaluate('document.querySelector(\'.nav-item[data-view="recognize"]\').click()');
+check(
+  "识曲页可见",
+  (await phaseA.evaluate('document.getElementById("view-recognize").hidden')) === false,
+  "识曲页显示",
+);
+check(
+  "识曲按钮存在",
+  (await phaseA.evaluate('!!document.getElementById("btn-recognize")')) === true,
+  "按钮存在",
+);
+
+await phaseA.evaluate(`document.querySelector('.nav-item[data-view="dashboard"]').click()`);
+check(
+  "导航回到仪表盘",
+  (await phaseA.evaluate('document.getElementById("view-dashboard").hidden')) === false,
+  "仪表盘可见",
+);
 
 await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(1800);
@@ -311,24 +607,44 @@ const ratio = Number(
 check("进度跳转到 60%", Math.abs(ratio - 0.6) < 0.08, `实际比例：${ratio.toFixed(2)}`);
 await phaseA.screenshot("界面-播放中.png");
 
+// 普通模式（默认）：播放到结尾就停，不自动切歌
 const firstName = await phaseA.text("now-name");
+check(
+  "默认播放模式为普通模式",
+  (await phaseA.evaluate('document.getElementById("btn-repeat").dataset.mode')) === "normal",
+  "模式：normal",
+);
 check("可定位到曲目结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
 await sleep(2200);
-const secondName = await phaseA.text("now-name");
-check("播放结束自动下一首", secondName !== firstName, `${firstName} → ${secondName}`);
-check("自动下一首保持播放", (await phaseA.text("status-pill")) === "播放中", "状态：播放中");
+check(
+  "普通模式播完停在当前曲目",
+  (await phaseA.text("now-name")) === firstName,
+  `当前：${await phaseA.text("now-name")}`,
+);
+check("普通模式播完回到停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
+check("普通模式播完时间归零", (await phaseA.text("time-current")) === "00:00", "时间：00:00");
 
+// 单击列表项直接播放（不需要双击）
+await phaseA.evaluate(`document.querySelector('#playlist li[data-index="1"]').click()`);
+await sleep(900);
+const secondName = await phaseA.text("now-name");
+check("单击列表项即可播放", secondName === "示例-音调C5", `当前：${secondName}`);
+check("单击播放后状态为播放中", (await phaseA.text("status-pill")) === "播放中", "状态：播放中");
+await phaseA.evaluate('document.getElementById("btn-stop").click()');
+await sleep(300);
+
+// 切到最后一首，验证普通模式在列表末尾同样停止
 await phaseA.evaluate('document.getElementById("btn-next").click()');
 await sleep(300);
+const lastName = await phaseA.text("now-name");
+check("下一首按钮切换到最后一首", lastName === "示例-音调E5", `当前：${lastName}`);
 await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(500);
 check("可定位到最后一首结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
 await sleep(2200);
-check("列表末尾结束后回到停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
-check("结束后时间归零", (await phaseA.text("time-current")) === "00:00", "时间：00:00");
-const endedName = await phaseA.text("now-name");
+check("普通模式末尾播完回到停止", (await phaseA.text("status-pill")) === "停止", "状态：停止");
 
-// 循环模式：顺序 → 单曲循环 → 列表循环
+// 单曲循环
 await phaseA.evaluate('document.getElementById("btn-repeat").click()');
 check(
   "切换到单曲循环",
@@ -339,13 +655,13 @@ await phaseA.evaluate('document.getElementById("btn-play").click()');
 await sleep(400);
 check("可定位到单曲结尾", await seekNearEnd(phaseA), "已跳到结尾前 0.4 秒");
 await sleep(2200);
-const loopedName = await phaseA.text("now-name");
 check(
   "单曲循环保持同一首",
-  loopedName === endedName && (await phaseA.text("status-pill")) === "播放中",
-  `${endedName} → ${loopedName}`,
+  (await phaseA.text("now-name")) === lastName && (await phaseA.text("status-pill")) === "播放中",
+  `当前：${await phaseA.text("now-name")}`,
 );
 
+// 列表循环
 await phaseA.evaluate('document.getElementById("btn-repeat").click()');
 check(
   "切换到列表循环",
@@ -456,6 +772,7 @@ const downloadServer = Bun.serve({
 
 const phaseF = await launch([]);
 await phaseF.waitForText("track-count", "3 首");
+await phaseF.evaluate(`document.querySelector('.nav-item[data-view="online"]').click()`);
 await phaseF.evaluate('document.getElementById("btn-download").click()');
 check(
   "打开下载弹窗",
@@ -484,10 +801,14 @@ check(
 );
 await phaseF.close();
 downloadServer.stop(true);
-await rm(downloadDir, { recursive: true, force: true });
+await rm(downloadDir, { recursive: true, force: true }).catch(() => undefined);
 
 check("运行期间无未捕获异常", runtimeErrors.length === 0, runtimeErrors.join("; ") || "无异常");
 
 const failed = checks.filter((item) => !item.ok);
 console.log(`\n共 ${checks.length} 项检查，失败 ${failed.length} 项`);
+
+// 打包版 / 便携版的子进程可能比启动器活得久，测试结束后统一清理，避免占用用户目录。
+killPackagedApp();
+
 process.exit(failed.length === 0 ? 0 : 1);
