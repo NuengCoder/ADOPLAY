@@ -175,6 +175,8 @@ ntc ran release
 - 主进程的外部请求（OAuth、YouTube、Bilibili、SoundCloud、试听代理、下载）统一走
   Electron `net.fetch`，自动使用系统代理、PAC 和系统证书；需要代理 / VPN 的用户设备
   也能正常访问，不再出现 Node `fetch failed`。
+- YouTube 直连解析可选配置 `ADOPLAY_YOUTUBE_KEY`；不配置时跳过 youtubei，使用
+  yt-dlp 与公共实例，避免把公开 API key 硬编码进仓库。
 - Bilibili 搜索使用公开搜索接口（随机 `buvid3`），试听和下载交给 yt-dlp。
 - 常见错误与状态文案会按当前语言翻译（Bilibili、下载、试听、Google、GitHub、yt-dlp 等）；
   未命中的上游错误保留原文，方便排查。

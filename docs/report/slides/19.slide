@@ -1,0 +1,10 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 14, fontWeight: 700, color: '#0078d4' }}>功能 04</Text>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff', marginTop: 8 }}>YouTube 搜索</Text>
+  <Box style={{ flexDirection: 'row', gap: 32, marginTop: 24, alignItems: 'center' }}>
+    <Box style={{ width: 300 }}>
+      <Text style={{ fontSize: 18, color: '#c8c8c8', lineHeight: 1.9 }}>关键词搜索<br />结果试听<br />下载入列表</Text>
+    </Box>
+    <Image src="assets/shot05_youtube.png" style={{ width: 780, height: 439, objectFit: 'cover', borderRadius: 8, border: '1px solid #3a3a3a' }} />
+  </Box>
+</Slide>

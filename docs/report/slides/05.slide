@@ -1,47 +1,13 @@
 <Slide style={{ background: '#202020', padding: 60 }}>
-  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>系统架构</Text>
-  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
-    三层分工，状态与界面解耦。
-  </Text>
-
-  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 28 }}>
-    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>主进程</Text>
-      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
-        窗口与原生菜单
-        <br />
-        文件校验与文件夹扫描
-        <br />
-        在线搜索与下载
-        <br />
-        账号、设置、识曲、日志
-      </Text>
-    </Box>
-
-    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>预加载桥</Text>
-      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
-        最小接口暴露
-        <br />
-        进程间通信
-        <br />
-        不向页面开放 Node
-      </Text>
-    </Box>
-
-    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>渲染进程</Text>
-      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
-        模型：状态机 + 列表 + 引擎
-        <br />
-        视图：按钮、进度、列表
-        <br />
-        控制器：事件绑定与协调
-      </Text>
-    </Box>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>3 / 8</Text>
   </Box>
-
-  <Text style={{ fontSize: 16, color: '#a0a0a0', marginTop: 28 }}>
-    Electron 45 · HTMLAudioElement · net.fetch · IPC
-  </Text>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      WorkBuddy:
+      <br /><br />
+      1. go read the entire project; right now when i click to play the audio i have to click like 2 time which suck i only want one time and another problem is when the first audio finish it automaticly play the second or next one so we need to add normal mode instead so when the audio finish it stop and never go to the next one and make it default then i also want the download online feature to be one of the left side nav bar and make like actual music downloader that have search form for search the audio or video yeah from online no url need like from youtube or spotify or baidu or msedge yeah after found then click it and it will have play button and download button so user can be able to play them first before downloading but yeah it need internet so we can accept the slow (the video or audio there when downloaded it will turn to audio mp3 by default if possible) , and the list of found video should be the one the actual one that can access and playable one ; another problme when i try to bun run electron . i can't use click to 本地曲库 ， 播放列表 at all pls also fix that you can read NTCRANFILE.toml usage too cause i always ntc ran to test the debug one and pls also make the release target as well like after build release then do the installer.iss (with the logo , icon in assets/app.*) as well ; you can read RULE.md for more
+    </Text>
+  </Box>
 </Slide>

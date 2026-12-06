@@ -44,8 +44,13 @@ const USER_AGENT =
 /** 音频流请求使用的 UA：与 youtubei 的 ANDROID_VR 客户端保持一致。 */
 const PLAYER_UA =
   "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3) gzip";
-/** YouTube 网页端公开的 API key（与官方网页一致）。 */
-const YOUTUBE_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
+/**
+ * 可选的 YouTube youtubei key，从 `.env` 读取。
+ * 不硬编码，避免被 GitHub 密钥扫描标记；未配置时跳过 youtubei，使用 yt-dlp / 公共实例。
+ */
+function youtubeKey(): string {
+  return process.env.ADOPLAY_YOUTUBE_KEY?.trim() ?? "";
+}
 const SEARCH_LIMIT = 16;
 const MAX_SEARCH_BYTES = 4 * 1024 * 1024;
 
@@ -628,6 +633,11 @@ function extensionToMime(extension: string): string {
 
 /** 首选方案：youtubei player 的 ANDROID_VR 客户端，通常直接返回可播放地址。 */
 async function resolveFromYouTubei(videoId: string): Promise<ResolvedAudio> {
+  const key = youtubeKey();
+  if (!key) {
+    throw new Error("未配置 YouTube API Key，跳过 youtubei");
+  }
+
   const body = {
     context: {
       client: {
@@ -650,7 +660,7 @@ async function resolveFromYouTubei(videoId: string): Promise<ResolvedAudio> {
   let response: Response;
   try {
     response = await appFetch(
-      `https://www.youtube.com/youtubei/v1/player?key=${YOUTUBE_KEY}&prettyPrint=false`,
+      `https://www.youtube.com/youtubei/v1/player?key=${key}&prettyPrint=false`,
       {
         method: "POST",
         headers: {

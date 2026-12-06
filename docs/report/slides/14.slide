@@ -1,0 +1,32 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>网络处理</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    页面不直接联网，统一由主进程请求。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 30 }}>
+    <Box style={{ width: 245, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>渲染进程</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>搜索 / 试听 / 下载</Text>
+    </Box>
+    <Text style={{ width: 24, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 245, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>IPC</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>最小接口 / 参数校验</Text>
+    </Box>
+    <Text style={{ width: 24, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 245, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>主进程</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>net.fetch / 超时 / 日志</Text>
+    </Box>
+    <Text style={{ width: 24, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 245, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>外部服务</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>YouTube / Bilibili / SoundCloud</Text>
+    </Box>
+  </Box>
+
+  <Text style={{ fontSize: 16, color: '#a0a0a0', lineHeight: 1.8, marginTop: 28 }}>
+    net.fetch 自动使用系统代理、PAC 与系统证书；请求带超时，失败写入日志并按当前语言提示。试听通过本机回环代理转发，下载优先转成 MP3。
+  </Text>
+</Slide>

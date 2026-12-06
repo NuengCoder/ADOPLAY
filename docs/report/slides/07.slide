@@ -1,9 +1,11 @@
-<Slide style={{ background: '#202020', padding: 72 }}>
-  <Box style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-    <Text style={{ fontSize: 72, fontWeight: 800, color: '#ffffff' }}>谢谢</Text>
-    <Text style={{ fontSize: 24, color: '#a0a0a0', marginTop: 20 }}>ADOPLAY 0.1.0</Text>
-    <Text style={{ fontSize: 16, color: '#0078d4', marginTop: 28 }}>
-      github.com/NuengCoder/ADOPLAY
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>5 / 8</Text>
+  </Box>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      4. Clipboard_Screenshot.png fail to download in youtube ,Clipboard_Screenshot-1.png never open ,  soundcloud can't play test but can download but the downloaded is gabage and also never convert from m4a to mp3 after downloaded, when 已退出登录 UI never update ; good news that the youtube can play test somehow<br /><br />5. nice now this Clipboard_Screenshot.png when i try google auth after signed btw and it fail; btw can you also somehow add music recognization like shazam do if you can then pls impl it and make it the new feature and place in the left side nav then pls also make i18n feature we will add settings in left side nav as well for changing the language and other stuff the language will add lao(lo) , english(en) and make sure that the installer.iss also take that as well if user choose that language in the installer then the app should also take that as well
     </Text>
   </Box>
 </Slide>

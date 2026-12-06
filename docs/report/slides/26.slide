@@ -1,0 +1,36 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>未来计划</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    先把播放体验做深，再扩展多端与商业化。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', gap: 16, marginTop: 28 }}>
+    <Box style={{ width: 560, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>歌词</Text>
+      <Text style={{ fontSize: 15, color: '#a0a0a0', lineHeight: 1.7, marginTop: 10 }}>
+        滚动歌词、逐句高亮、离线缓存。
+      </Text>
+    </Box>
+    <Box style={{ width: 560, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>KTV 歌词</Text>
+      <Text style={{ fontSize: 15, color: '#a0a0a0', lineHeight: 1.7, marginTop: 10 }}>
+        双行歌词、节拍提示、全屏模式。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 16, marginTop: 16 }}>
+    <Box style={{ width: 560, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>更多语言</Text>
+      <Text style={{ fontSize: 15, color: '#a0a0a0', lineHeight: 1.7, marginTop: 10 }}>
+        日语、韩语、法语、西班牙语。
+      </Text>
+    </Box>
+    <Box style={{ width: 560, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>性能优化</Text>
+      <Text style={{ fontSize: 15, color: '#a0a0a0', lineHeight: 1.7, marginTop: 10 }}>
+        启动速度、长列表、内存占用、下载稳定性。
+      </Text>
+    </Box>
+  </Box>
+</Slide>

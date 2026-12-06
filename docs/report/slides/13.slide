@@ -1,0 +1,37 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>文件处理</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    从选择到播放，每一步都有校验和释放。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 30 }}>
+    <Box style={{ width: 195, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>选择</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>文件或文件夹</Text>
+    </Box>
+    <Text style={{ width: 20, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 195, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>校验</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>扩展名 / 非空</Text>
+    </Box>
+    <Text style={{ width: 20, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 195, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>扫描</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>递归 / 去重</Text>
+    </Box>
+    <Text style={{ width: 20, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 195, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>入列</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>列表 / 当前曲目</Text>
+    </Box>
+    <Text style={{ width: 20, fontSize: 24, color: '#0078d4', textAlign: 'center' }}>→</Text>
+    <Box style={{ width: 195, height: 140, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>释放</Text>
+      <Text style={{ fontSize: 14, color: '#a0a0a0', lineHeight: 1.6, marginTop: 8 }}>切歌 / 关闭</Text>
+    </Box>
+  </Box>
+
+  <Text style={{ fontSize: 16, color: '#a0a0a0', lineHeight: 1.8, marginTop: 28 }}>
+    主进程只接受受支持扩展名与非空文件；文件夹递归扫描并按路径去重；切换曲目或关闭窗口时移除音频源并释放句柄。
+  </Text>
+</Slide>

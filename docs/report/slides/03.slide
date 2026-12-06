@@ -1,63 +1,13 @@
 <Slide style={{ background: '#202020', padding: 60 }}>
-  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
-  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 10 }}>
-    从一句需求开始，逐步长成完整应用。
-  </Text>
-
-  <Box style={{ flexDirection: 'row', gap: 32, marginTop: 28 }}>
-    <Box style={{ width: 360, flexDirection: 'column', gap: 18 }}>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>需求</Text>
-      <Text style={{ fontSize: 18, color: '#c8c8c8', lineHeight: 1.6 }}>
-        读取实验要求
-        <br />
-        选择 Electron + TypeScript
-        <br />
-        完成播放器与打包
-      </Text>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff', marginTop: 12 }}>迭代</Text>
-      <Text style={{ fontSize: 18, color: '#c8c8c8', lineHeight: 1.6 }}>
-        播放列表持久化
-        <br />
-        在线搜索与下载
-        <br />
-        账号、识曲、多语言
-      </Text>
-    </Box>
-
-    <Box style={{ flex: 1 }}>
-      <Box
-        style={{
-          width: 720,
-          background: '#1b1b1b',
-          border: '1px solid #3a3a3a',
-          borderRadius: 8,
-          padding: 24,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 15,
-            color: '#d4d4d4',
-            lineHeight: 1.9,
-            fontFamily: 'Consolas, monospace',
-          }}
-        >
-          read info.txt and do the project
-          <br />
-          Electron + TypeScript + Bun
-          <br />
-          <br />
-          add playback-list persistence
-          <br />
-          add online search and download
-          <br />
-          add auth and recognition
-          <br />
-          add i18n and installer
-          <br />
-          test, package, report
-        </Text>
-      </Box>
-    </Box>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>1 / 8</Text>
+  </Box>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      FreeBuff:
+      <br /><br />
+      1. read info.txt and do the project: we will using Erectron typescript with bun you are allow to push commit add as you want (i already add the remote origin) this project will be completely chinese (but talk to me with english cause i prefer this way) you can read more in RULE.md<br /><br />2. Add playback-list persistence so ADOPLAY restores tracks and volume on next launch<br /><br />3. Try the portable exe on a clean machine and fill in the remaining packaging checklist<br /><br />4. Wire the system media keys / taskbar controls with the Media Session API
+    </Text>
   </Box>
 </Slide>

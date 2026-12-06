@@ -1,0 +1,11 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>6 / 8</Text>
+  </Box>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      6. nice now it work:Clipboard_Screenshot.png pls remove this in settings (don't suppose to be there for user to input) and then also add new lang vi(vietnam)<br /><br />7. and also add google and github logo as well in the login one , and then also add contract developer feature as well discord: https://discord.gg/gpUxpVuyV  as discord logo, and repo src: https://github.com/NuengCoder/ADOPLAY as github logo
+    </Text>
+  </Box>
+</Slide>

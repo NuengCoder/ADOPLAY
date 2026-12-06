@@ -1,55 +1,11 @@
 <Slide style={{ background: '#202020', padding: 60 }}>
-  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>功能</Text>
-  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
-    播放、列表、在线、识曲、设置与登录。
-  </Text>
-
-  <Box style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 20 }}>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot02_library.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>本地曲库</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot03_playlist.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>播放列表</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot04_online.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>在线下载</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot05_youtube.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>YouTube 搜索</Text>
-    </Box>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>4 / 8</Text>
   </Box>
-
-  <Box style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 12 }}>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot06_bilibili.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>Bilibili 搜索</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot07_soundcloud.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>SoundCloud 搜索</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot08_direct.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>直链下载</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot09_recognize.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>识曲</Text>
-    </Box>
-  </Box>
-
-  <Box style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 12 }}>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot10_settings.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>设置与多语言</Text>
-    </Box>
-    <Box style={{ width: 260 }}>
-      <Image src="assets/shot13_login.png" style={{ width: 260, height: 146, objectFit: 'cover', borderRadius: 6, border: '1px solid #3a3a3a' }} />
-      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 4 }}>账号登录</Text>
-    </Box>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      2. now add yt-dlp will be built-in and signup feature (google , other ...) and for ffmpeg we will leave download button for it as optional download; are you sure that we didn't have anymore provider other than youtube? cause we might want to add change provider list button for online download feature as well<br /><br />3. also make the .iss one add create desktop shortcut as well option as well
+    </Text>
   </Box>
 </Slide>

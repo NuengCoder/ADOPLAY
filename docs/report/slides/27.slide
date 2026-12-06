@@ -1,0 +1,52 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>跨平台与云同步</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    用熟悉的工具覆盖桌面、移动端和小程序。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 28 }}>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_flutter.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>Flutter + Dart</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>Android / iOS</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_rust.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>Rust + Tauri</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>更轻的桌面端</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_android_studio.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>Android Studio</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>Android 构建</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_xcode.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>Xcode</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>iOS 构建</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 12 }}>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_deveco.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>DevEco</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>鸿蒙生态</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_weixin.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>微信登录</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>国内账号入口</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_miniprogram.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>微信小程序</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>搜索 / 试听 / 收藏</Text>
+    </Box>
+    <Box style={{ width: 250, height: 150, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+      <Image src="assets/stack_cloud.png" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+      <Text style={{ fontSize: 14, fontWeight: 700, color: '#ffffff', marginTop: 8 }}>云同步</Text>
+      <Text style={{ fontSize: 12, color: '#a0a0a0', marginTop: 2 }}>账号 / 列表 / 位置</Text>
+    </Box>
+  </Box>
+</Slide>

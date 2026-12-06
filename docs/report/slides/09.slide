@@ -1,0 +1,11 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>prompt.txt</Text>
+    <Text style={{ fontSize: 14, color: '#a0a0a0' }}>7 / 8</Text>
+  </Box>
+  <Box style={{ marginTop: 18, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 22 }}>
+    <Text style={{ fontSize: 11.5, color: '#d4d4d4', lineHeight: 1.45, fontFamily: 'Consolas, monospace' }}>
+      8. looking good now add thai language ; it happen that OAuth fail in another computer (not this device) so i think best move is to do the .env.example and then i will copy it as .env then input the actual secret there (cause user don't suppose to enter their CLIENT_ID only the dev or me need to do and i expect the OAuth to work on user side as well i will manual test it cause you can't connect to another device)<br /><br />9. ok still error but aleast some progress: (in user devices not my) google auth open success but when when signed -> fetch fail so google auth quick login fail , github auth -> operation fail due to timeout can't even open browser github page ; youtube search play test fail , download also fail Clipboard_Screenshot.png settings field too close to the edge Clipboard_Screenshot-1.png this look not to good here when minimize (not full screen)Clipboard_Screenshot-2.png bilibili also fail -> and error always en or zh not as the language select does
+    </Text>
+  </Box>
+</Slide>

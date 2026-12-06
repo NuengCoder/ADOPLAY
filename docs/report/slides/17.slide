@@ -1,0 +1,10 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 14, fontWeight: 700, color: '#0078d4' }}>功能 02</Text>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff', marginTop: 8 }}>播放列表</Text>
+  <Box style={{ flexDirection: 'row', gap: 32, marginTop: 24, alignItems: 'center' }}>
+    <Box style={{ width: 300 }}>
+      <Text style={{ fontSize: 18, color: '#c8c8c8', lineHeight: 1.9 }}>队列与当前曲目<br />播放位置记忆<br />单击播放</Text>
+    </Box>
+    <Image src="assets/shot03_playlist.png" style={{ width: 780, height: 439, objectFit: 'cover', borderRadius: 8, border: '1px solid #3a3a3a' }} />
+  </Box>
+</Slide>

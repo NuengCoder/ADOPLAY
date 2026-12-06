@@ -1,0 +1,10 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 14, fontWeight: 700, color: '#0078d4' }}>功能 07</Text>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff', marginTop: 8 }}>直链下载</Text>
+  <Box style={{ flexDirection: 'row', gap: 32, marginTop: 24, alignItems: 'center' }}>
+    <Box style={{ width: 300 }}>
+      <Text style={{ fontSize: 18, color: '#c8c8c8', lineHeight: 1.9 }}>http(s) 地址<br />200MB 上限<br />自动入列表</Text>
+    </Box>
+    <Image src="assets/shot08_direct.png" style={{ width: 780, height: 439, objectFit: 'cover', borderRadius: 8, border: '1px solid #3a3a3a' }} />
+  </Box>
+</Slide>

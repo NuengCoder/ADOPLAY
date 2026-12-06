@@ -1,0 +1,45 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>项目结构</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    主进程、渲染进程、资源与文档分开。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', gap: 32, marginTop: 24 }}>
+    <Box style={{ width: 660, background: '#1b1b1b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
+      <Text style={{ fontSize: 15, color: '#d4d4d4', lineHeight: 1.75, fontFamily: 'Consolas, monospace' }}>
+        ADOPLAY/
+        <br />
+        {'  '}src/
+        <br />
+        {'    '}main/      窗口、菜单、文件、网络、账号
+        <br />
+        {'    '}renderer/  MVC：模型、视图、控制器
+        <br />
+        {'    '}shared/    共享类型
+        <br />
+        {'  '}assets/      图标、示例音频、截图
+        <br />
+        {'  '}docs/        报告、PPT、测试
+        <br />
+        {'  '}scripts/     构建、发布、截图
+        <br />
+        {'  '}tests/       单元测试
+      </Text>
+    </Box>
+
+    <Box style={{ flex: 1, flexDirection: 'column', gap: 18 }}>
+      <Text style={{ fontSize: 20, fontWeight: 700, color: '#ffffff' }}>main</Text>
+      <Text style={{ fontSize: 16, color: '#a0a0a0', lineHeight: 1.6 }}>
+        主进程负责窗口、文件、网络、OAuth、日志。
+      </Text>
+      <Text style={{ fontSize: 20, fontWeight: 700, color: '#ffffff' }}>renderer</Text>
+      <Text style={{ fontSize: 16, color: '#a0a0a0', lineHeight: 1.6 }}>
+        MVC 分层：模型管状态，视图管呈现，控制器管事件。
+      </Text>
+      <Text style={{ fontSize: 20, fontWeight: 700, color: '#ffffff' }}>shared</Text>
+      <Text style={{ fontSize: 16, color: '#a0a0a0', lineHeight: 1.6 }}>
+        共享类型让主进程与页面使用同一套数据结构。
+      </Text>
+    </Box>
+  </Box>
+</Slide>
