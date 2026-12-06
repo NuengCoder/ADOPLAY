@@ -2,7 +2,7 @@
   <Box style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
     <Text style={{ fontSize: 120, fontWeight: 800, color: '#ffffff' }}>谢谢</Text>
     <Text style={{ fontSize: 28, color: '#a0a0a0', marginTop: 24 }}>ADOPLAY 0.1.0</Text>
-    <Text style={{ fontSize: 28, color: '#0078d4', marginTop: 34 }}>nuengcoder.github.io/ADOPLAY</Text>
-    <Text style={{ fontSize: 28, color: '#0078d4', marginTop: 12 }}>nuengcoder.github.io/ntc</Text>
+    <Text href="https://nuengcoder.github.io/ADOPLAY" style={{ fontSize: 28, color: '#0078d4', marginTop: 34 }}>nuengcoder.github.io/ADOPLAY</Text>
+    <Text href="https://nuengcoder.github.io/ntc" style={{ fontSize: 28, color: '#0078d4', marginTop: 12 }}>nuengcoder.github.io/ntc</Text>
   </Box>
 </Slide>
