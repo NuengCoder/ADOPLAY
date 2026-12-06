@@ -1,0 +1,27 @@
+<Slide style={{ background: '#202020', padding: 72 }}>
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
+    <Image src="assets/app_icon.png" style={{ width: 96, height: 96, borderRadius: 22 }} />
+    <Box>
+      <Text style={{ fontSize: 72, fontWeight: 800, color: '#ffffff', letterSpacing: 2 }}>
+        ADOPLAY
+      </Text>
+      <Text style={{ fontSize: 24, color: '#a0a0a0', marginTop: 6 }}>
+        桌面音频播放器
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ marginTop: 88 }}>
+    <Text style={{ fontSize: 34, fontWeight: 600, color: '#ffffff' }}>
+      实验三 · 智能软件工程
+    </Text>
+    <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 16 }}>
+      Bun + TypeScript + Electron
+    </Text>
+    <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+      Windows 10 / 11 x64
+    </Text>
+  </Box>
+
+  <Box style={{ marginTop: 64, width: 120, height: 4, background: '#0078d4', borderRadius: 2 }} />
+</Slide>

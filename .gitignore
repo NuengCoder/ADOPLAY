@@ -32,3 +32,8 @@ assets/bin/*.part
 
 # WorkBuddy local project data
 .workbuddy-ai/
+prompt.txt
+
+# slidep cache
+.cache/
+.slidep/

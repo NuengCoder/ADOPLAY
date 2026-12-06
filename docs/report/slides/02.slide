@@ -1,0 +1,17 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <Text style={{ fontSize: 16, fontWeight: 700, color: '#0078d4', letterSpacing: 2 }}>01</Text>
+    <Text style={{ fontSize: 16, color: '#a0a0a0' }}>ADOPLAYER</Text>
+  </Box>
+
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff', marginTop: 12 }}>
+    一个真正能用的桌面播放器
+  </Text>
+
+  <Box style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 20 }}>
+    <Image
+      src="assets/shot01_dashboard.png"
+      style={{ width: 900, height: 506, objectFit: 'cover', borderRadius: 10, border: '1px solid #3a3a3a' }}
+    />
+  </Box>
+</Slide>

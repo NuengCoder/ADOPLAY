@@ -1,0 +1,47 @@
+<Slide style={{ background: '#202020', padding: 60 }}>
+  <Text style={{ fontSize: 40, fontWeight: 800, color: '#ffffff' }}>系统架构</Text>
+  <Text style={{ fontSize: 18, color: '#a0a0a0', marginTop: 8 }}>
+    三层分工，状态与界面解耦。
+  </Text>
+
+  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 28 }}>
+    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>主进程</Text>
+      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
+        窗口与原生菜单
+        <br />
+        文件校验与文件夹扫描
+        <br />
+        在线搜索与下载
+        <br />
+        账号、设置、识曲、日志
+      </Text>
+    </Box>
+
+    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>预加载桥</Text>
+      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
+        最小接口暴露
+        <br />
+        进程间通信
+        <br />
+        不向页面开放 Node
+      </Text>
+    </Box>
+
+    <Box style={{ width: 360, height: 260, background: '#2b2b2b', border: '1px solid #3a3a3a', borderRadius: 8, padding: 24 }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: '#ffffff' }}>渲染进程</Text>
+      <Text style={{ fontSize: 16, color: '#c8c8c8', lineHeight: 1.8, marginTop: 14 }}>
+        模型：状态机 + 列表 + 引擎
+        <br />
+        视图：按钮、进度、列表
+        <br />
+        控制器：事件绑定与协调
+      </Text>
+    </Box>
+  </Box>
+
+  <Text style={{ fontSize: 16, color: '#a0a0a0', marginTop: 28 }}>
+    Electron 45 · HTMLAudioElement · net.fetch · IPC
+  </Text>
+</Slide>
